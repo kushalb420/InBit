@@ -114,16 +114,31 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 
 const TIMES = Array.from({ length: 288 }, (_, i) => i * 5)
 
-export function TimeField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+export function TimeField({
+  label,
+  value,
+  onChange,
+  after,
+  hint,
+}: {
+  label: string
+  value: number
+  onChange: (v: number) => void
+  /** Offer the 24 hours following this time, running into the next day. */
+  after?: number
+  hint?: string
+}) {
+  const offered = after === undefined ? TIMES : TIMES.slice(1).map((t) => after + t)
   // Keep odd values such as 23:59 selectable.
-  const times = TIMES.includes(value) ? TIMES : [...TIMES, value].sort((a, b) => a - b)
+  const times = offered.includes(value) ? offered : [...offered, value].sort((a, b) => a - b)
   return (
-    <Field label={label}>
+    <Field label={label} hint={hint}>
       {(id) => (
         <select id={id} value={value} onChange={(e) => onChange(Number(e.target.value))}>
           {times.map((t) => (
             <option key={t} value={t}>
               {clock(t)}
+              {after !== undefined && t >= 1440 ? ' (next day)' : ''}
             </option>
           ))}
         </select>

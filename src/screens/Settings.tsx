@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { GetApp } from '../components/GetApp'
 import { Choice, Field, Sheet, TimeField } from '../components/ui'
 import { emptyData } from '../data/sample'
+import { learnedSettle, SETTLE_NEEDED } from '../lib/buffers'
+import { endAfter, span } from '../lib/time'
 import type { Preferences } from '../lib/types'
 import { useSocial } from '../social'
 import { useStore } from '../store'
@@ -13,10 +15,13 @@ export function Settings() {
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
   const set = (patch: Partial<Preferences>) => setDraft((d) => ({ ...d, ...patch }))
+  const learned = learnedSettle(data)
+  const samples = data.settle?.length ?? 0
 
   function save(e: FormEvent) {
     e.preventDefault()
     if (draft.dayEnd - draft.dayStart < 120) return setError('Leave at least two hours between the start and end of your day.')
+    if (draft.dayEnd - draft.dayStart >= 1440) return setError('Make the day end before it starts again.')
     if (draft.minBlock < 10) return setError('The shortest session needs to be 10 minutes or more.')
     if (draft.maxBlock < draft.minBlock * 2) return setError('Make the longest session at least twice the shortest one.')
     if (draft.longBreak < draft.breakLength) return setError('Make the long break at least as long as the short one.')
@@ -26,7 +31,7 @@ export function Settings() {
     update((d) => ({ ...d, prefs: draft }), 'Settings saved and plan rebuilt')
   }
 
-  const minutes = (key: 'buffer' | 'minBlock' | 'maxBlock' | 'breakLength' | 'longBreak' | 'stretch' | 'lunchLength' | 'dinnerLength' | 'dailyGoal', label: string, hint?: string) => (
+  const minutes = (key: 'buffer' | 'minBlock' | 'maxBlock' | 'breakLength' | 'longBreak' | 'stretch' | 'breakfastLength' | 'lunchLength' | 'dinnerLength' | 'dailyGoal', label: string, hint?: string) => (
     <Field label={label} hint={hint}>
       {(id) => <input id={id} type="number" inputMode="numeric" min={0} max={240} step={5} value={draft[key]} onChange={(e) => set({ [key]: Number(e.target.value) })} />}
     </Field>
@@ -53,9 +58,17 @@ export function Settings() {
             update((d) => ({ ...d, prefs: { ...d.prefs, hour12 } }))
           }}
         />
+        <TimeField label="Day starts" value={draft.dayStart} onChange={(dayStart) => set({ dayStart, dayEnd: endAfter(dayStart, draft.dayEnd) })} />
+        <TimeField
+          label="Day ends"
+          value={draft.dayEnd}
+          after={draft.dayStart}
+          hint="It can run past midnight, right up to when the next day starts."
+          onChange={(dayEnd) => set({ dayEnd })}
+        />
         <div className="pair">
-          <TimeField label="Day starts" value={draft.dayStart} onChange={(dayStart) => set({ dayStart })} />
-          <TimeField label="Day ends" value={draft.dayEnd} onChange={(dayEnd) => set({ dayEnd })} />
+          <TimeField label="Breakfast around" value={draft.breakfastStart} onChange={(breakfastStart) => set({ breakfastStart })} />
+          {minutes('breakfastLength', 'Breakfast minutes', '0 to skip')}
         </div>
         <div className="pair">
           <TimeField label="Lunch around" value={draft.lunchStart} onChange={(lunchStart) => set({ lunchStart })} />
@@ -75,8 +88,23 @@ export function Settings() {
         </div>
         <div className="pair">
           {minutes('stretch', 'Long break after (min)', 'Of back-to-back work')}
-          {minutes('buffer', 'Around classes (min)', 'Walking and settling time')}
+          {minutes('buffer', 'Around classes (min)', 'Also around anything you block out')}
         </div>
+        <label className="check">
+          <input type="checkbox" checked={draft.autoBuffer} onChange={(e) => set({ autoBuffer: e.target.checked })} />
+          Adjust buffers for me
+        </label>
+        <p className="hint">
+          More rest after long stretches of class, less when a gap is tight.{' '}
+          {learned !== null
+            ? `You usually start ${span(learned)} after class, so InBit allows that.`
+            : `It also learns how soon you start after class: ${samples} of ${SETTLE_NEEDED} timed sessions seen.`}
+        </p>
+        {samples > 0 && (
+          <button type="button" className="btn btn-quiet" onClick={() => update((d) => ({ ...d, settle: [] }), 'Forgot your start times')}>
+            Forget what it learned
+          </button>
+        )}
         {minutes('dailyGoal', 'Daily goal (min)', 'Logged time that counts as a good day')}
         {error && (
           <p className="error" role="alert">

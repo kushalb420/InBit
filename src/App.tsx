@@ -52,7 +52,7 @@ export function App() {
   if (!data.onboarded) return <Welcome />
 
   const blockTime = (date: string, start?: number, end?: number) => {
-    const from = start ?? Math.min(22 * 60, date === now.date ? Math.ceil(now.minute / 30) * 30 : 12 * 60)
+    const from = start ?? Math.min(data.prefs.dayEnd - 60, date === now.date ? Math.ceil(now.minute / 30) * 30 : 12 * 60)
     setOverlay({ type: 'event', date, start: from, end: end ?? from + 60 })
   }
 

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { addDays, clock, span, uid } from '../lib/time'
+import { addDays, clock, intoDay, span, uid } from '../lib/time'
 import type { BusyEvent, Category, ClassSlot, Preferred, Priority, Task } from '../lib/types'
 import { useStore } from '../store'
 import { CATEGORIES, Choice, Field, Sheet, TimeField, WeekdayPicker } from './ui'
@@ -44,7 +44,7 @@ export function TaskForm({ task, onClose }: { task?: Task; onClose: () => void }
           options={Object.entries(CATEGORIES).map(([value, c]) => ({ value: value as Category, label: c.label }))}
           onChange={(category) => set({ category })}
         />
-        <Field label={repeats ? 'Minutes per session' : 'Minutes of work in total'} hint={draft.duration >= 5 ? span(draft.duration) : undefined}>
+        <Field label={repeats ? 'Minutes each day' : 'Minutes of work in total'} hint={draft.duration >= 5 ? span(draft.duration) : undefined}>
           {(id) => (
             <input id={id} type="number" inputMode="numeric" min={5} max={6000} step={5} value={draft.duration || ''} onChange={(e) => set({ duration: Number(e.target.value) })} />
           )}
@@ -96,12 +96,12 @@ export function TaskForm({ task, onClose }: { task?: Task; onClose: () => void }
                 <TimeField label="Due time" value={draft.deadline.minute} onChange={(minute) => set({ deadline: { ...draft.deadline!, minute } })} />
               </div>
             )}
-            <label className="check">
-              <input type="checkbox" checked={draft.splittable} onChange={(e) => set({ splittable: e.target.checked })} />
-              Can be split across several gaps
-            </label>
           </>
         )}
+        <label className="check">
+          <input type="checkbox" checked={draft.splittable} onChange={(e) => set({ splittable: e.target.checked })} />
+          Can be split across several gaps
+        </label>
         {error && (
           <p className="error" role="alert">
             {error}
@@ -187,15 +187,20 @@ export function ClassForm({ slot, weekday, onClose }: { slot?: ClassSlot; weekda
 }
 
 export function EventForm({ date, start, end, onClose }: { date: string; start: number; end: number; onClose: () => void }) {
-  const { update } = useStore()
-  const [draft, setDraft] = useState<BusyEvent>({ id: uid(), title: '', date, start, end })
+  const { data, update } = useStore()
+  const { dayEnd } = data.prefs
+  // The pickers work in clock times; save() puts late-night ones on the right day.
+  const [draft, setDraft] = useState<BusyEvent>({ id: uid(), title: '', date, start: start % 1440, end: end % 1440 })
   const [error, setError] = useState('')
   const set = (patch: Partial<BusyEvent>) => setDraft((d) => ({ ...d, ...patch }))
 
   function save(e: FormEvent) {
     e.preventDefault()
-    if (draft.end <= draft.start) return setError('The end time needs to be after the start time.')
-    update((d) => ({ ...d, events: [...d.events, { ...draft, title: draft.title.trim() || 'Busy' }] }), 'Time blocked. Your plan has moved around it.')
+    const from = intoDay(draft.start, dayEnd)
+    let to = intoDay(draft.end, dayEnd)
+    if (to <= from && (draft.end === 0 || draft.end + 1440 <= dayEnd)) to = draft.end + 1440
+    if (to <= from) return setError('The end time needs to be after the start time.')
+    update((d) => ({ ...d, events: [...d.events, { ...draft, start: from, end: to, title: draft.title.trim() || 'Busy' }] }), 'Time blocked. Your plan has moved around it.')
     onClose()
   }
 
@@ -208,6 +213,7 @@ export function EventForm({ date, start, end, onClose }: { date: string; start: 
           <TimeField label="From" value={draft.start} onChange={(v) => set({ start: v })} />
           <TimeField label="Until" value={draft.end} onChange={(v) => set({ end: v })} />
         </div>
+        {dayEnd > 1440 && <p className="hint">Times after midnight belong to the night of this date.</p>}
         {error && (
           <p className="error" role="alert">
             {error}

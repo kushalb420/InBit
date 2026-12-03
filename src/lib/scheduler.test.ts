@@ -84,7 +84,7 @@ describe('buildPlan', () => {
   })
 
   it('schedules a repeating activity once on each chosen day only', () => {
-    const data = base({ tasks: [task({ repeat: [0, 2] })] })
+    const data = base({ tasks: [task({ repeat: [0, 2], splittable: false })] })
     const perDay = Object.values(buildPlan(data, start, 7).days).map((d) => tasksIn(d).length)
     expect(perDay).toEqual([1, 0, 1, 0, 0, 0, 0])
   })

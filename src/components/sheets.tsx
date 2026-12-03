@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { unpin } from '../lib/moves'
-import { recommend } from '../lib/scheduler'
+import { NOT_TODAY, recommend } from '../lib/scheduler'
 import { clock, span } from '../lib/time'
 import type { Block } from '../lib/types'
 import { useStore } from '../store'
@@ -62,7 +62,7 @@ export function NowSheet({ onClose, onAddTask }: { onClose: () => void; onAddTas
                 update(
                   (d) => ({
                     ...d,
-                    snoozes: [...d.snoozes.filter((s) => !(s.taskId === pick.task.id && s.date === now.date)), { taskId: pick.task.id, date: now.date, until: 1440 }],
+                    snoozes: [...d.snoozes.filter((s) => !(s.taskId === pick.task.id && s.date === now.date)), { taskId: pick.task.id, date: now.date, until: NOT_TODAY }],
                   }),
                   `${pick.task.title} is off today's plan`,
                 )
@@ -140,7 +140,7 @@ export function BlockSheet({
                 <button
                   type="button"
                   className="btn"
-                  onClick={snooze(Math.min(1440, Math.max(block.start, now.minute) + 60), 'Pushed back by an hour or more')}
+                  onClick={snooze(Math.max(block.start, now.minute) + 60, 'Pushed back by an hour or more')}
                 >
                   Do it later today
                 </button>
@@ -160,7 +160,7 @@ export function BlockSheet({
                 Let InBit pick the time
               </button>
             )}
-            <button type="button" className="btn" onClick={snooze(1440, 'Moved to another day')}>
+            <button type="button" className="btn" onClick={snooze(NOT_TODAY, 'Moved to another day')}>
               Move off this day
             </button>
             <button type="button" className="btn btn-quiet" onClick={act(() => onEditTask(task.id))}>

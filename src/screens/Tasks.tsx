@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { CATEGORIES, Empty } from '../components/ui'
-import { isDone, loggedMinutes, remainingMinutes } from '../lib/scheduler'
+import { isDone, loggedMinutes, remainingMinutes, sessionLeft } from '../lib/scheduler'
 import { clock, relativeDay, span, uid, DAY_SHORT } from '../lib/time'
 import type { Task } from '../lib/types'
 import { useStore } from '../store'
@@ -28,13 +28,13 @@ export function Tasks({ onEdit, onAdd }: { onEdit: (task: Task) => void; onAdd: 
 
   function toggle(task: Task) {
     if (task.repeat.length) {
-      const logged = loggedMinutes(data, task.id, now.date)
-      if (logged) {
+      const left = sessionLeft(data, task, now.date)
+      if (!left) {
         update((d) => ({ ...d, logs: d.logs.filter((l) => !(l.taskId === task.id && l.date === now.date)) }), `Unticked ${task.title}`)
       } else {
-        const start = Math.max(0, now.minute - task.duration)
+        const start = Math.max(0, now.minute - left)
         update(
-          (d) => ({ ...d, logs: [...d.logs, { id: uid(), taskId: task.id, title: task.title, category: task.category, date: now.date, start, minutes: task.duration }] }),
+          (d) => ({ ...d, logs: [...d.logs, { id: uid(), taskId: task.id, title: task.title, category: task.category, date: now.date, start, minutes: left }] }),
           `Done today: ${task.title}`,
         )
       }
@@ -71,7 +71,7 @@ export function Tasks({ onEdit, onAdd }: { onEdit: (task: Task) => void; onAdd: 
         {lists[view].length ? (
           <ul className="tasklist">
             {lists[view].map((task) => {
-              const ticked = task.repeat.length ? loggedMinutes(data, task.id, now.date) > 0 : isDone(data, task)
+              const ticked = task.repeat.length ? !sessionLeft(data, task, now.date) : isDone(data, task)
               const done = loggedMinutes(data, task.id)
               const Icon = CATEGORIES[task.category].icon
               return (
@@ -96,6 +96,9 @@ export function Tasks({ onEdit, onAdd }: { onEdit: (task: Task) => void; onAdd: 
                           : `${span(remainingMinutes(data, task))} left`}
                       {task.deadline && view !== 'done' ? `, due ${relativeDay(task.deadline.date, now.date)}` : ''}
                       {task.priority === 3 ? ', high priority' : ''}
+                      {task.repeat.length && !ticked && loggedMinutes(data, task.id, now.date)
+                        ? `, ${span(sessionLeft(data, task, now.date))} left today`
+                        : ''}
                     </span>
                     {view === 'open' && <span className="task-slot">{nextSlot(task)}</span>}
                     {view === 'open' && done > 0 && (

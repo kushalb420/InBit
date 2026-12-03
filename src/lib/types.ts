@@ -50,13 +50,18 @@ export interface Log {
 export interface Preferences {
   name: string
   dayStart: number
+  /** Past 1440 when the day runs beyond midnight. */
   dayEnd: number
+  breakfastStart: number
+  breakfastLength: number
   lunchStart: number
   lunchLength: number
   dinnerStart: number
   dinnerLength: number
   /** Time kept clear before and after each class. */
   buffer: number
+  /** Let InBit stretch and shrink that time, and learn how long you take. */
+  autoBuffer: boolean
   minBlock: number
   maxBlock: number
   breakLength: number
@@ -78,7 +83,7 @@ export interface Treat {
 export interface Snooze {
   taskId: string
   date: string
-  /** Not before this minute. 1440 means "not today". */
+  /** Not before this minute. 2880 means "not today". */
   until: number
 }
 
@@ -109,6 +114,8 @@ export interface AppData {
   snoozes: Snooze[]
   cancelled: { classId: string; date: string }[]
   pins?: Pin[]
+  /** Minutes taken to start working after recent classes. */
+  settle?: number[]
   focus?: Focus
   treats: Treat[]
   redeemed: (Treat & { date: string })[]

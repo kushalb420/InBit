@@ -1,12 +1,15 @@
-import { addDays, daysBetween, relativeDay, span, weekdayOf } from './time'
+import { classBuffers } from './buffers'
+import { addDays, daysBetween, intoDay, logicalNow, relativeDay, span, weekdayOf } from './time'
 import type { AppData, Block, Now, Pin, Preferences, Preferred, Task } from './types'
 
 export const HORIZON = 14
+/** A snooze this late keeps a task off the whole day, however late it runs. */
+export const NOT_TODAY = 2880
 
 export const PREFERRED_WINDOWS: Record<Exclude<Preferred, 'any'>, [number, number]> = {
   morning: [0, 12 * 60],
   afternoon: [12 * 60, 17 * 60],
-  evening: [17 * 60, 24 * 60],
+  evening: [17 * 60, 48 * 60],
 }
 
 export interface Interval {
@@ -41,6 +44,17 @@ export const loggedMinutes = (data: AppData, taskId: string, date?: string) =>
 export const remainingMinutes = (data: AppData, task: Task) =>
   task.completedAt ? 0 : Math.max(0, task.duration - loggedMinutes(data, task.id))
 
+/**
+ * Minutes of a repeating activity still to do on a date. One that can be split
+ * stays open until the whole session is logged; scraps count as done.
+ */
+export function sessionLeft(data: AppData, task: Task, date: string) {
+  const done = loggedMinutes(data, task.id, date)
+  if (!done) return task.duration
+  const left = task.duration - done
+  return task.splittable && left >= 10 ? left : 0
+}
+
 export const isDone = (data: AppData, task: Task) =>
   !!task.completedAt || (task.repeat.length === 0 && remainingMinutes(data, task) === 0)
 
@@ -50,16 +64,14 @@ export function dayFrame(data: AppData, date: string) {
   const fixed: Block[] = []
   let free: Interval[] = [{ start: prefs.dayStart, end: prefs.dayEnd }]
 
-  for (const c of data.classes) {
-    if (c.weekday !== weekdayOf(date)) continue
-    if (data.cancelled.some((x) => x.classId === c.id && x.date === date)) continue
+  for (const { slot: c, before, after } of classBuffers(data, date)) {
     fixed.push({ id: `c-${c.id}`, kind: 'class', title: c.title, detail: c.room, start: c.start, end: c.end, classId: c.id })
-    free = subtract(free, { start: c.start - prefs.buffer, end: c.end + prefs.buffer })
+    free = subtract(free, { start: c.start - before, end: c.end + after })
   }
   for (const e of data.events) {
     if (e.date !== date) continue
     fixed.push({ id: `e-${e.id}`, kind: 'busy', title: e.title, start: e.start, end: e.end, eventId: e.id })
-    free = subtract(free, e)
+    free = subtract(free, { start: e.start - prefs.buffer, end: e.end + prefs.buffer })
   }
   for (const l of data.logs) {
     if (l.date !== date) continue
@@ -70,9 +82,12 @@ export function dayFrame(data: AppData, date: string) {
 
   // Meals go in the first gap at or after the preferred time (within two hours).
   const meals = [
-    { name: 'Lunch', at: prefs.lunchStart, length: prefs.lunchLength },
-    { name: 'Dinner', at: prefs.dinnerStart, length: prefs.dinnerLength },
+    { name: 'Breakfast', at: prefs.breakfastStart, length: prefs.breakfastLength },
+    { name: 'Lunch', at: intoDay(prefs.lunchStart, prefs.dayEnd), length: prefs.lunchLength },
+    { name: 'Dinner', at: intoDay(prefs.dinnerStart, prefs.dayEnd), length: prefs.dinnerLength },
   ]
+  // A few minutes to clear up before getting back to work.
+  const afterMeal = Math.min(10, prefs.buffer)
   for (const meal of meals) {
     if (meal.length <= 0) continue
     for (const f of free) {
@@ -80,7 +95,7 @@ export function dayFrame(data: AppData, date: string) {
       if (start > meal.at + 120 || f.end - start < meal.length) continue
       const block = { start, end: start + meal.length }
       fixed.push({ id: `m-${meal.name}`, kind: 'meal', title: meal.name, ...block })
-      free = subtract(free, block)
+      free = subtract(free, { start, end: block.end + afterMeal })
       break
     }
   }
@@ -128,9 +143,16 @@ interface Work {
   overdue: boolean
 }
 
+/** A deadline in the small hours belongs to the day that is still running then. */
+function dueInDay(task: Task, dayEnd: number): Task {
+  const { deadline } = task
+  return deadline ? { ...task, deadline: logicalNow(deadline.date, deadline.minute, dayEnd) } : task
+}
+
 function toWork(data: AppData, from: Now): Work[] {
   return data.tasks
     .filter((t) => !t.completedAt)
+    .map((t) => dueInDay(t, data.prefs.dayEnd))
     .map((task) => ({
       task,
       remaining: task.repeat.length ? task.duration : remainingMinutes(data, task),
@@ -159,7 +181,7 @@ export function score(task: Task, remaining: number, date: string, minute: numbe
 
 /** Longest session of a task that fits into `room` minutes, or 0. */
 export function fit(task: Task, remaining: number, room: number, minBlock: number, maxBlock: number) {
-  if (!task.splittable || task.repeat.length) return remaining <= room ? remaining : 0
+  if (!task.splittable) return remaining <= room ? remaining : 0
   let chunk = Math.min(remaining, maxBlock, room)
   // Avoid leaving a scrap too small to be worth scheduling later.
   const leftover = remaining - chunk
@@ -223,7 +245,8 @@ export function buildPlan(data: AppData, from: Now, horizon = HORIZON): Plan {
     const gaps = free.map((f) => ({ start: Math.max(f.start, earliest), end: f.end })).filter((f) => f.end > f.start)
     const blocks = [...fixed, ...held[date]]
     const usedToday = new Map<string, number>()
-    const habitDone = new Set(data.logs.filter((l) => l.date === date).map((l) => l.taskId))
+    // What each repeating activity still needs on this date.
+    const habits = new Map(work.filter((w) => w.task.repeat.includes(weekdayOf(date))).map((w) => [w.task.id, sessionLeft(data, w.task, date)]))
 
     // Everything that counts as work today, so breaks can be placed around it.
     const sessions: Interval[] = [...fixed.filter((b) => b.kind === 'done'), ...held[date]]
@@ -257,9 +280,8 @@ export function buildPlan(data: AppData, from: Now, horizon = HORIZON): Plan {
           const { task } = w
           const isHabit = task.repeat.length > 0
           if (arranged.has(task.id)) continue
-          if (isHabit) {
-            if (!task.repeat.includes(weekdayOf(date)) || habitDone.has(task.id)) continue
-          } else if (w.remaining <= 0) continue
+          const remaining = isHabit ? (habits.get(task.id) ?? 0) : w.remaining
+          if (remaining <= 0) continue
 
           let limit = stop
           if (task.deadline && !w.overdue) {
@@ -276,7 +298,7 @@ export function buildPlan(data: AppData, from: Now, horizon = HORIZON): Plan {
           // Hold for the preferred time of day if it is still reachable today.
           if (task.preferred !== 'any') {
             const [prefStart] = PREFERRED_WINDOWS[task.preferred]
-            const need = task.splittable && !isHabit ? Math.min(minBlock, w.remaining) : w.remaining
+            const need = task.splittable ? Math.min(minBlock, remaining) : remaining
             const reachable =
               start < prefStart && gaps.slice(gapIndex).some((g) => g.end - Math.max(g.start, prefStart) >= need)
             if (reachable) {
@@ -294,9 +316,9 @@ export function buildPlan(data: AppData, from: Now, horizon = HORIZON): Plan {
             if (allowance < Math.min(minBlock, w.remaining)) continue
           }
 
-          const length = fit(task, w.remaining, Math.min(limit - start, allowance), minBlock, maxBlock)
+          const length = fit(task, remaining, Math.min(limit - start, allowance), minBlock, maxBlock)
           if (!length) continue
-          const value = score(task, w.remaining, date, start)
+          const value = score(task, remaining, date, start)
           if (!best || value > best.value) best = { w, length, value }
         }
 
@@ -315,7 +337,7 @@ export function buildPlan(data: AppData, from: Now, horizon = HORIZON): Plan {
             start,
             end: start + best.length,
           })
-          if (task.repeat.length) habitDone.add(task.id)
+          if (task.repeat.length) habits.set(task.id, task.splittable ? habits.get(task.id)! - best.length : 0)
           else best.w.remaining -= best.length
           usedToday.set(task.id, (usedToday.get(task.id) ?? 0) + best.length)
           cursor = start + best.length
@@ -390,10 +412,11 @@ export function recommend(data: AppData, now: Now): Recommendation {
   const picks = toWork(data, now)
     .filter(({ task }) => {
       if (held.some((b) => b.taskId === task.id)) return false
-      if (task.repeat.length && (!task.repeat.includes(today) || loggedMinutes(data, task.id, now.date))) return false
+      if (task.repeat.length && (!task.repeat.includes(today) || !sessionLeft(data, task, now.date))) return false
       return !data.snoozes.some((s) => s.taskId === task.id && s.date === now.date && start < s.until)
     })
-    .flatMap(({ task, remaining, overdue }) => {
+    .flatMap(({ task, remaining: total, overdue }) => {
+      const remaining = task.repeat.length ? sessionLeft(data, task, now.date) : total
       const minutes = fit(task, remaining, window, Math.min(prefs.minBlock, window), prefs.maxBlock)
       if (!minutes) return []
       const reasons: string[] = []

@@ -17,10 +17,12 @@ In development, `?at=10:15` and `?on=2026-12-02` preview another time or date.
 
 ## How planning works (`src/lib/scheduler.ts`)
 
-1. Each day starts as your waking window. Classes (plus a buffer), blocked time, logged sessions and meals are cut out.
+1. Each day starts as your waking window, which may run past midnight up to when the next day starts; until it ends, the small hours still count as that day. Classes and blocked time (plus a buffer), logged sessions, breakfast, lunch and dinner are cut out.
 2. The remaining gaps are walked in time order. Each position goes to the highest-scoring task that fits: deadline closeness, priority, preferred time of day, routines.
-3. Long tasks are split into sessions and spread across days. Every session is followed by a short break (15 minutes), and after about two hours of work by a long one (30 minutes); both are adjustable in Settings. Nothing is placed after its deadline; work that cannot fit is flagged.
+3. Long tasks are split into sessions and spread across days. A repeating activity marked as splittable can fill several gaps on its day. Every session is followed by a short break (15 minutes), and after about two hours of work by a long one (30 minutes); both are adjustable in Settings. Nothing is placed after its deadline; work that cannot fit is flagged.
 4. The plan rebuilds after every change, or when you press "Replan from now".
+
+**Buffers** (`src/lib/buffers.ts`). With "Adjust buffers for me" on, the time kept after a class grows after long runs of classes and shrinks when it would swallow a gap that could hold a session. After five timed sessions started within 45 minutes of a class, the median delay (5 to 30 minutes) replaces your setting for the time after class. Time before a class is not learned.
 
 It is a rule-based greedy planner, not an AI model, and it does not search for a mathematically optimal schedule.
 

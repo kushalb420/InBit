@@ -88,7 +88,7 @@ export function rewards(data: AppData, today: string) {
     sticker('streak7', 'Full week', 'Log time seven days running', 'lavender', best, 7),
     sticker('early', 'Early bird', 'Start 3 sessions before 10:00', 'butter', count((l) => l.start < 600), 3),
     sticker('night', 'Night owl', 'Start 3 sessions after 20:00', 'lavender', count((l) => l.start >= 1200), 3),
-    sticker('gym', 'Strong week', 'Log 5 gym sessions', 'sage', count((l) => l.category === 'gym'), 5),
+    sticker('gym', 'Strong week', 'Go to the gym on 5 days', 'sage', new Set(logs.filter((l) => l.category === 'gym').map((l) => l.date)).size, 5),
     sticker('deadline', 'Beat the clock', 'Finish 3 tasks before they are due', 'pink', finished.filter((f) => f.early).length, 3),
     sticker('goal', 'Goal getter', 'Hit your daily goal 5 times', 'sage', goalDays, 5),
     sticker('hours', 'Ten hours', 'Log 10 hours in total', 'butter', Math.floor(minutes / 60), 10),

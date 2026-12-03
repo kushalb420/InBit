@@ -46,7 +46,7 @@ export function Today({
     .filter((t) => t.deadline && daysBetween(now.date, t.deadline.date) <= 4)
     .sort((a, b) => a.deadline!.date.localeCompare(b.deadline!.date) || a.deadline!.minute - b.deadline!.minute)
 
-  const hour = Math.floor(now.minute / 60)
+  const hour = Math.floor(now.minute / 60) % 24
   const greeting = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
   const strip = Array.from({ length: 7 }, (_, i) => addDays(now.date, i))
 

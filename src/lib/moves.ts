@@ -1,4 +1,5 @@
 import { dayFrame, livePins, subtract, type Interval } from './scheduler'
+import { logicalNow } from './time'
 import type { AppData, Block, Now, Pin } from './types'
 
 export interface Target {
@@ -31,8 +32,9 @@ export function moveTargets(data: AppData, dayBlocks: Block[], block: Block, dat
   ]
   const earliest = date === now.date ? up(now.minute, 5) : 0
   // A deadline that day closes the later gaps, unless it has already passed.
-  const due = task.deadline?.date === date ? task.deadline.minute : undefined
-  const latest = due !== undefined && due > earliest ? due : 24 * 60
+  const deadline = task.deadline && logicalNow(task.deadline.date, task.deadline.minute, data.prefs.dayEnd)
+  const due = deadline?.date === date ? deadline.minute : undefined
+  const latest = due !== undefined && due > earliest ? due : 48 * 60
 
   return taken.reduce<Interval[]>(subtract, dayFrame(data, date).free).flatMap((gap) => {
     const from = Math.max(gap.start, earliest)

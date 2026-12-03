@@ -54,4 +54,20 @@ export function relativeDay(key: string, today: string) {
   return formatDate(key, { day: 'numeric', month: 'short' })
 }
 
+// A day may run past midnight. Its end, and anything after midnight, is then
+// counted past 1440: 1:00 AM at the end of Monday is Monday, minute 1500.
+
+/** The end of a day that starts at `start` and finishes at the given clock time. */
+export function endAfter(start: number, time: number) {
+  const t = time % 1440
+  return t > start ? t : t + 1440
+}
+
+/** A clock time as minutes of the day it belongs to. */
+export const intoDay = (time: number, dayEnd: number) => (time < dayEnd - 1440 ? time + 1440 : time)
+
+/** Until the day ends, the early hours still count as the day before. */
+export const logicalNow = (date: string, minute: number, dayEnd: number) =>
+  minute < dayEnd - 1440 ? { date: addDays(date, -1), minute: minute + 1440 } : { date, minute }
+
 export const uid = () => Math.random().toString(36).slice(2, 10)
