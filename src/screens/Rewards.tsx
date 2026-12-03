@@ -28,12 +28,7 @@ export function Rewards() {
     update((d) => ({ ...d, redeemed: [...d.redeemed, { ...treat, id: uid(), date: now.date }] }), `Enjoy it: ${treat.title}`)
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <h1>Your rewards</h1>
-        <p>Every filled gap earns something.</p>
-      </header>
-
+    <>
       <section className="level-card">
         <Burst tone="pink">
           <span>level</span>
@@ -112,6 +107,6 @@ export function Rewards() {
           </p>
         )}
       </section>
-    </div>
+    </>
   )
 }

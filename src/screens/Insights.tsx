@@ -14,28 +14,20 @@ export function Insights() {
 
   if (!stats.focused) {
     return (
-      <div className="page">
-        <header className="page-head">
-          <h1>Your week, honestly</h1>
-        </header>
-        <div className="folder">
-          <Empty title="Nothing logged yet">
-            <p>Finish a session or mark a block as done, and your numbers appear here.</p>
-            <a className="btn btn-primary" href="#/today">
-              Go to today
-            </a>
-          </Empty>
-        </div>
+      <div className="folder">
+        <Empty title="Nothing logged yet">
+          <p>Finish a session or mark a block as done, and your numbers appear here.</p>
+          <a className="btn btn-primary" href="#/today">
+            Go to today
+          </a>
+        </Empty>
       </div>
     )
   }
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <h1>Your week, honestly</h1>
-        <p>The last seven days, counting only time you actually logged.</p>
-      </header>
+    <>
+      <p className="hint">The last seven days, counting only time you actually logged.</p>
 
       <section className="headline">
         <Burst tone="butter">
@@ -98,6 +90,6 @@ export function Insights() {
           <dd>{span(Math.round(stats.focused / 7))}</dd>
         </div>
       </dl>
-    </div>
+    </>
   )
 }

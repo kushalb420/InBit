@@ -227,7 +227,7 @@ textarea, select, input:not([type='checkbox']) { width: 100%; min-width: 0; min-
 .empty .sprig { width: 96px; }
 
 /* Dock, focus bar, toast */
-.dock { position: fixed; z-index: 5; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 460px; margin: 0 auto; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: center; padding: 8px 6px; border-radius: 999px; background: var(--charcoal); color: var(--paper); }
+.dock { position: fixed; z-index: 5; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 460px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; padding: 8px 6px; border-radius: 999px; background: var(--charcoal); color: var(--paper); }
 .dock a { display: grid; justify-items: center; gap: 2px; padding: 4px 0; border-radius: 999px; text-decoration: none; font-size: 0.62rem; opacity: 0.72; min-width: 0; }
 .dock a[aria-current='page'] { opacity: 1; color: var(--butter); }
 .dock :focus-visible { outline-color: var(--butter); }
@@ -413,3 +413,5 @@ textarea { resize: vertical; }
 .import-more { position: relative; cursor: pointer; }
 .import-more input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .import-more:focus-within { outline: 3px solid var(--forest); outline-offset: 2px; }
+a.chip { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+a.chip[aria-current='page'] { background: var(--charcoal); border-color: var(--charcoal); color: var(--paper); }

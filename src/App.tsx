@@ -1,12 +1,11 @@
-import { CalendarDays, ChartPie, Gift, House, ListChecks, Plus, Users } from 'lucide-react'
+import { CalendarDays, House, ListChecks, Plus, Trophy, Users } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { MoveTray, type Moving } from './components/MoveTray'
 import { Celebration } from './components/rewards'
 import { EventForm, TaskForm } from './components/forms'
 import { BlockSheet, FocusBar, NowSheet } from './components/sheets'
 import { Friends } from './screens/Friends'
-import { Insights } from './screens/Insights'
-import { Rewards } from './screens/Rewards'
+import { Progress } from './screens/Progress'
 import { Settings } from './screens/Settings'
 import { Tasks } from './screens/Tasks'
 import { Today } from './screens/Today'
@@ -25,8 +24,7 @@ const LINKS = [
   { route: 'tasks', label: 'Tasks', icon: ListChecks },
   { route: 'week', label: 'Week', icon: CalendarDays },
   { route: 'friends', label: 'Friends', icon: Users },
-  { route: 'rewards', label: 'Rewards', icon: Gift },
-  { route: 'insights', label: 'Insights', icon: ChartPie },
+  { route: 'progress', label: 'Progress', icon: Trophy },
 ]
 
 type Overlay =
@@ -37,7 +35,10 @@ type Overlay =
 
 export function App() {
   const { data, now, toast, undo, dismissToast } = useStore()
-  const route = useSyncExternalStore(subscribe, () => location.hash.replace('#/', '') || 'today')
+  const path = useSyncExternalStore(subscribe, () => location.hash.replace('#/', '') || 'today')
+  // Rewards and Insights are now one page; their old addresses still open the right half.
+  const week = path === 'progress/week' || path === 'insights'
+  const route = week || path === 'rewards' ? 'progress' : path
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   const [moving, setMoving] = useState<Moving | null>(null)
   const close = () => setOverlay(null)
@@ -71,10 +72,8 @@ export function App() {
           <Week />
         ) : route === 'friends' ? (
           <Friends />
-        ) : route === 'rewards' ? (
-          <Rewards />
-        ) : route === 'insights' ? (
-          <Insights />
+        ) : route === 'progress' ? (
+          <Progress week={week} />
         ) : route === 'settings' ? (
           <Settings />
         ) : (

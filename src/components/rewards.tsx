@@ -9,7 +9,7 @@ export function RewardBar() {
   const r = rewards(data, now.date)
   const percent = Math.min(100, Math.round((r.todayMinutes / r.goal) * 100))
   return (
-    <a className="rewardbar" href="#/rewards">
+    <a className="rewardbar" href="#/progress">
       <span className="ring" style={{ '--p': percent } as CSSProperties}>
         <span>{percent}%</span>
       </span>
