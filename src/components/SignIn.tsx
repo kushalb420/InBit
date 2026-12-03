@@ -37,10 +37,6 @@ export function SignIn() {
     social.google().catch((err) => setError(explain(err)))
   }
 
-  // Google cannot sign people in from inside the Android app, and its window never
-  // returns to an iPhone or iPad app opened from the Home Screen.
-  const homeScreen = (navigator as Navigator & { standalone?: boolean }).standalone === true
-
   function submit(e: FormEvent) {
     e.preventDefault()
     if (mode === 'register' && !name.trim()) return setError('Type the name your friends should see.')
@@ -57,8 +53,9 @@ export function SignIn() {
 
   return (
     <div className="signin">
-      {NATIVE || homeScreen ? (
-        <p className="hint">Use email here. Google sign-in does not work in the installed app yet.</p>
+      {/* Google refuses to sign people in from inside the Android app's web view. */}
+      {NATIVE ? (
+        <p className="hint">Use email here. Google sign-in does not work in the Android app yet.</p>
       ) : (
         <button type="button" className="btn btn-google" disabled={busy} onClick={google}>
           <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -69,6 +66,17 @@ export function SignIn() {
           </svg>
           Continue with Google
         </button>
+      )}
+
+      {social.returning.busy && (
+        <p className="hint" role="status">
+          Signing you in with Google…
+        </p>
+      )}
+      {social.returning.error && !error && (
+        <p className="error" role="alert">
+          {social.returning.error}
+        </p>
       )}
 
       <div className="signin-box">

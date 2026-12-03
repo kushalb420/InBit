@@ -9,6 +9,7 @@ import {
   initializeAuth,
   onAuthStateChanged,
   sendPasswordResetEmail,
+  signInWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -52,6 +53,12 @@ export async function login(email: string, password: string) {
 export async function google() {
   typedName = ''
   await signInWithPopup(auth, new GoogleAuthProvider(), browserPopupRedirectResolver)
+}
+
+/** Finishes a sign-in that went to Google and back in the same window. */
+export async function googleToken(token: string) {
+  typedName = ''
+  await signInWithCredential(auth, GoogleAuthProvider.credential(token))
 }
 
 export const resetPassword = (email: string) => sendPasswordResetEmail(auth, email.trim())

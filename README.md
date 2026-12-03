@@ -52,7 +52,7 @@ Friends add each other by username and accept requests. For each friend separate
 - The web keys in `firebase.ts` identify the project and are not secrets.
 - The rules are not deployed automatically. After changing `firestore.rules`, paste it into the Firebase console under Firestore → Rules and publish.
 - `rules/friends.test.ts` checks the code and rules together on Firebase's emulators in the publishing workflow. To run it yourself you need Java: `npx firebase-tools emulators:exec --only auth,firestore --project demo-inbit "npx vitest run rules"`.
-- Google sign-in works in a normal browser, not yet in the Android app or the iPhone Home Screen app (its window never reports back there). Email sign-in works everywhere.
+- Google sign-in uses a pop-up in browsers. The iPhone and iPad Home Screen app goes to Google and back in the same window instead (`src/lib/googleRedirect.ts`), which needs the site address listed as a redirect URI on the web client in Google Cloud. It does not work in the Android app yet. Email sign-in works everywhere.
 
 ## Free hosting and installing
 

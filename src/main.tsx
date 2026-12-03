@@ -8,11 +8,13 @@ import '@fontsource/dm-mono/500.css'
 import './styles.css'
 import { App } from './App'
 import { setUpApp } from './install'
+import { captureReturn } from './lib/googleRedirect'
 import { SocialProvider } from './social'
 import { FirstSignIn } from './screens/FirstSignIn'
 import { StoreProvider } from './store'
 
 setUpApp()
+captureReturn()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

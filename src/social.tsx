@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { explain } from './lib/errors'
+import { startRedirect, takeReturn } from './lib/googleRedirect'
 import { buildSnapshot, type FriendDetail, type FriendLists, type Person, type Sharing } from './lib/share'
 import { useStore } from './store'
 
@@ -18,6 +19,8 @@ interface Social {
   me: Person | null | undefined
   lists: FriendLists | null
   offline: string
+  /** What happened to a sign-in that returned from Google: progress or a problem. */
+  returning: { busy: boolean; error: string }
   register: (name: string, email: string, password: string) => Promise<void>
   login: (email: string, password: string) => Promise<void>
   google: () => Promise<void>
@@ -38,6 +41,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Person | null | undefined>(undefined)
   const [lists, setLists] = useState<FriendLists | null>(null)
   const [offline, setOffline] = useState('')
+  const [returning, setReturning] = useState({ busy: false, error: '' })
   const uid = useRef<string | null>(null)
   const name = useRef('')
 
@@ -87,6 +91,21 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     }
   }, [refresh])
 
+  // Back from Google in the Home Screen app: finish signing in.
+  useEffect(() => {
+    const result = takeReturn()
+    if (!result) return
+    if ('error' in result) return setReturning({ busy: false, error: result.error })
+    setReturning({ busy: true, error: '' })
+    cloud()
+      .then((api) => api.googleToken(result.token))
+      .then(() => setReturning({ busy: false, error: '' }))
+      .catch((error) => {
+        // A refused token is not about a typed password, which the usual wording assumes.
+        setReturning({ busy: false, error: error?.code === 'auth/invalid-credential' ? 'Google sign-in did not finish. Try again.' : explain(error) })
+      })
+  }, [])
+
   // The planner greets people by name; fill it in if they have not.
   useEffect(() => {
     if (me && !data.prefs.name) update((d) => ({ ...d, prefs: { ...d.prefs, name: me.name.split(' ')[0] } }))
@@ -128,10 +147,15 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     me,
     lists,
     offline,
+    returning,
     refresh,
     register: async (typed, email, password) => (await cloud()).register(typed, email, password),
     login: async (email, password) => (await cloud()).login(email, password),
-    google: async () => (await cloud()).google(),
+    google: async () => {
+      // An iPhone or iPad Home Screen app never hears back from a pop-up.
+      if ((navigator as Navigator & { standalone?: boolean }).standalone === true) return startRedirect()
+      await (await cloud()).google()
+    },
     resetPassword: async (email) => (await cloud()).resetPassword(email),
     signOut: async () => (await cloud()).logout(),
     addFriend: (username) => change((api, id) => api.addFriend(api.db, id, username)),
