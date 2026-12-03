@@ -1,0 +1,68 @@
+# InBit
+
+Make every bit count. A planner that fits a student's tasks into the free time between classes.
+
+## Run it
+
+```
+npm install
+npm run dev      # http://localhost:5173
+npm test         # scheduling and reward rules
+npm run build    # type-check and production build into dist/
+```
+
+In development, `?at=10:15` and `?on=2026-12-02` preview another time or date.
+
+## How planning works (`src/lib/scheduler.ts`)
+
+1. Each day starts as your waking window. Classes (plus a buffer), blocked time, logged sessions and meals are cut out.
+2. The remaining gaps are walked in time order. Each position goes to the highest-scoring task that fits: deadline closeness, priority, preferred time of day, routines.
+3. Long tasks are split into sessions and spread across days. Every session is followed by a short break (15 minutes), and after about two hours of work by a long one (30 minutes); both are adjustable in Settings. Nothing is placed after its deadline; work that cannot fit is flagged.
+4. The plan rebuilds after every change, or when you press "Replan from now".
+
+It is a rule-based greedy planner, not an AI model, and it does not search for a mathematically optimal schedule.
+
+## Rewards (`src/lib/rewards.ts`)
+
+Points, levels, streaks, quests and stickers are derived from the session log, so undo takes them back too. Treats are prizes you define and buy with points.
+
+## Timetable import (`src/lib/readFile.ts`, `src/lib/timetable.ts`)
+
+On the Week screen, import a screenshot or PDF. Text is read in the browser (pdf.js for PDFs, Tesseract for pictures and scans), so the file is not uploaded. It understands days across the top, days down the side, and plain lists. You review every class before it is added.
+
+For VIT-style slot timetables, give it the registered course list (screenshot, PDF or pasted page text). `src/lib/ffcs.ts` holds the Monday to Friday slot grid and turns slots such as `C2+TC2` or `L9+L10` into class times with venues. If your college changes the grid, update it there.
+
+A picture can still drop a venue; the review screen shows the gap so you can type it. Pasted text is the more exact route.
+
+Merged cells, handwriting, rotated photos and non-English text are likely to be read wrongly. Only the first 4 PDF pages are read.
+
+## Moving a session
+
+Drag the handle on any planned session (or tap it) and a tray lists the gaps on that day that can hold it. Drop it on a time. A session you place is pinned (as are that task's other sessions that day, where they already were) and the rest of the plan flows around it, until you log it, push it back, or choose "Let InBit pick the time". Moving applies to that day only, so a repeating activity keeps its usual planning on other days.
+
+## Friends and sharing (`server/`)
+
+Students create an account, add each other by username, and accept requests. For each friend separately you choose whether they see your timetable (on by default) and your gap plans (off by default). The server enforces this, and your app uploads nothing that no friend is allowed to see.
+
+`npm run dev` includes the server. To run the built app: `npm run build`, then `npm start` (this computer only) or `npm start -- --lan` (others on your Wi-Fi). Accounts are stored in `~/.inbit/inbit.db`; set `INBIT_DB` to change that.
+
+Friends on other networks need the server hosted online with HTTPS. There is no password reset. A friend sees your plan as of the last time your app was open.
+
+## Free hosting and installing
+
+Pushing to `main` publishes the app to GitHub Pages (`.github/workflows/pages.yml`). Turn it on once under the repository's **Settings → Pages → Source: GitHub Actions**.
+
+Open the published address on a phone and choose "Install app" (Android) or "Add to Home Screen" (iPhone). It gets its own icon, opens full screen and works offline. The text-reading files for timetable import are saved the first time you use them.
+
+Pages serves files only, so friends and sharing are switched off there. They need `npm start` on a server with persistent storage.
+
+## Authors
+
+- [kushalb420](https://github.com/kushalb420)
+- [Vathsin09](https://github.com/Vathsin09)
+
+## Limits
+
+- Your own data lives in this browser's `localStorage`. Accounts are only for friends; there is no sync or backup.
+- No notifications.
+- Sessions are on the honour system.
