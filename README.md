@@ -1,5 +1,7 @@
 # InBit
 
+**Open it:** https://kushalb420.github.io/InBit/ (Android APK and iPhone instructions are on the first screen).
+
 Make every bit count. A planner that fits a student's tasks into the free time between classes.
 
 ## Run it
@@ -56,7 +58,7 @@ Open the published address on a phone and choose "Install app" (Android) or "Add
 
 ### Android APK
 
-The same workflow builds an Android app (Capacitor, `android/`) and publishes it at `InBit.apk` beside the site. Android 8 or newer. It is signed with a debug key held in the workflow cache: if that cache expires, uninstall the old app before installing a newer one, which erases its data.
+The same workflow builds an Android app (Capacitor, `android/`) and publishes it at `InBit.apk` beside the site. Android 8 or newer. To keep it small it leaves out the picture reader, which it fetches from the site, so importing a timetable from a picture needs the internet in the app. It is signed with a debug key held in the workflow cache: if that cache expires, uninstall the old app before installing a newer one, which erases its data.
 
 There is no iOS app. Building one needs a Mac and a paid Apple Developer account, so on iPhone use "Add to Home Screen".
 

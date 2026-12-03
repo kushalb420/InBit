@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GetApp } from '../components/GetApp'
 import { Burst, Field, Sprig } from '../components/ui'
 import { emptyData, sampleData } from '../data/sample'
 import { useStore } from '../store'
@@ -46,6 +47,7 @@ export function Welcome() {
           Try it with a sample week
         </button>
       </div>
+      <GetApp />
     </main>
   )
 }

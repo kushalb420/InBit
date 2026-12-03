@@ -2,6 +2,7 @@
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import ocrCore from 'tesseract.js-core/tesseract-core-simd-lstm.wasm.js?url'
 import ocrWorker from 'tesseract.js/dist/worker.min.js?url'
+import { NATIVE } from '../install'
 import type { Word } from './timetable'
 
 export const MAX_BYTES = 15 * 1024 * 1024
@@ -77,7 +78,14 @@ function mergeWords(first: Word[], second: Word[]) {
   return [...first, ...second.filter((w) => !first.some((f) => overlaps(f, w)))]
 }
 
+/** Where the app is published. */
+const SITE = 'https://kushalb420.github.io/InBit/'
+
 async function recognise(pages: HTMLCanvasElement[], progress: Progress): Promise<Word[][]> {
+  // The Android app leaves the reader's large files out and takes them from the site.
+  if (NATIVE && !navigator.onLine) {
+    throw new Error('Reading a picture needs the internet in this app. Connect and try again, or paste your registration page instead.')
+  }
   progress('Starting the text reader')
   const { createWorker, PSM } = await import('tesseract.js')
   const base = new URL(import.meta.env.BASE_URL, location.href)
@@ -85,8 +93,8 @@ async function recognise(pages: HTMLCanvasElement[], progress: Progress): Promis
   let pass = 0
   const worker = await createWorker('eng', 1, {
     workerPath: new URL(ocrWorker, base).href,
-    corePath: new URL(ocrCore, base).href,
-    langPath: new URL('tessdata', base).href,
+    corePath: NATIVE ? `${SITE}ocr/core.wasm.js` : new URL(ocrCore, base).href,
+    langPath: NATIVE ? `${SITE}tessdata` : new URL('tessdata', base).href,
     logger: (m) => {
       if (m.status === 'recognizing text') {
         progress(`Reading page ${page + 1} of ${pages.length}, pass ${pass + 1} of 3, ${Math.round(m.progress * 100)}%`)

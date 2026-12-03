@@ -22,9 +22,15 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    androidResources {
+        localeFilters += ["en"]
+    }
     buildTypes {
         release {
             minifyEnabled true
+            shrinkResources true
+            // Shared directly rather than through a store, so the debug key signs it.
+            signingConfig signingConfigs.debug
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

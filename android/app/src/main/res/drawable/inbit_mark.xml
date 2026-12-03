@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The shape of public/icon.svg, kept inside the area launchers never crop. -->
+    <group android:scaleX="0.94" android:scaleY="0.94" android:translateX="23.92" android:translateY="23.92">
+        <path android:fillColor="#EF70A6" android:pathData="M32,2l7,8 10,-3 2,11 11,4 -6,10 6,10 -11,4 -2,11 -10,-3 -7,8 -7,-8 -10,3 -2,-11 -11,-4 6,-10 -6,-10 11,-4 2,-11 10,3z" />
+        <path android:strokeColor="#282624" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M22,22v20M42,22v20M29,32h6" />
+    </group>
+</vector>

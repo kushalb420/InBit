@@ -1,14 +1,12 @@
 import { useState, type FormEvent } from 'react'
+import { GetApp } from '../components/GetApp'
 import { Choice, Field, Sheet, TimeField } from '../components/ui'
 import { emptyData } from '../data/sample'
-import { NATIVE, useInstall } from '../install'
-import { NO_SERVER } from '../lib/api'
 import type { Preferences } from '../lib/types'
 import { useStore } from '../store'
 
 export function Settings() {
   const { data, update } = useStore()
-  const install = useInstall()
   const [draft, setDraft] = useState<Preferences>(data.prefs)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
@@ -90,24 +88,7 @@ export function Settings() {
         </div>
       </form>
 
-      {!NATIVE && (
-      <section className="panel">
-        <h2>Install the app</h2>
-        {install ? (
-          <button type="button" className="btn btn-dark" onClick={install}>
-            Install InBit
-          </button>
-        ) : (
-          <p className="hint">On Android, open the browser menu and choose “Install app” or “Add to Home screen”. On iPhone, use Share, then “Add to Home Screen”.</p>
-        )}
-        {/* The published site carries the Android package beside it. */}
-        {NO_SERVER && (
-          <a className="btn" href={`${import.meta.env.BASE_URL}InBit.apk`} download>
-            Download for Android (APK)
-          </a>
-        )}
-      </section>
-      )}
+      <GetApp />
 
       <section className="panel">
         <h2>Your data</h2>
