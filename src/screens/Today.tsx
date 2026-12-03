@@ -1,5 +1,6 @@
 import { RefreshCw, Settings2, Sparkles } from 'lucide-react'
 import { useState } from 'react'
+import { AppBanner } from '../components/GetApp'
 import { Quests, RewardBar } from '../components/rewards'
 import { DayRibbon, Timeline } from '../components/Timeline'
 import { Burst, CATEGORIES, Empty, Sprig } from '../components/ui'
@@ -74,6 +75,8 @@ export function Today({
           </Burst>
         </div>
       </header>
+
+      <AppBanner />
 
       <RewardBar />
 

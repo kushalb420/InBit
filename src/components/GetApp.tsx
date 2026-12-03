@@ -1,4 +1,4 @@
-import { Download, Share } from 'lucide-react'
+import { Download, Share, X } from 'lucide-react'
 import { useState } from 'react'
 import { NATIVE, useInstall } from '../install'
 import { NO_SERVER } from '../lib/api'
@@ -11,6 +11,53 @@ const IOS = /iphone|ipad|ipod/i.test(agent) || (/macintosh/i.test(agent) && navi
 /** True when already running as an installed app. */
 const installed = () =>
   NATIVE || matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
+
+const DISMISSED = 'inbit:app-banner-closed'
+
+function closedBefore() {
+  try {
+    return localStorage.getItem(DISMISSED) === '1'
+  } catch {
+    return false
+  }
+}
+
+/** A small offer of the app that stays closed once closed. */
+export function AppBanner() {
+  const install = useInstall()
+  const [closed, setClosed] = useState(closedBefore)
+  if (closed || installed()) return null
+
+  function close() {
+    setClosed(true)
+    try {
+      localStorage.setItem(DISMISSED, '1')
+    } catch {
+      // Without storage it simply returns next visit.
+    }
+  }
+
+  return (
+    <aside className="appbanner" aria-label="Get the app">
+      <p>
+        <strong>Get InBit as an app</strong>
+        <span>{IOS ? 'Tap Share, then “Add to Home Screen”.' : 'One tap from your home screen.'}</span>
+      </p>
+      {!IOS && NO_SERVER ? (
+        <a className="btn btn-primary" href={`${import.meta.env.BASE_URL}InBit.apk`} download="InBit.apk">
+          <Download size={16} aria-hidden="true" /> {ANDROID ? 'Download' : 'Android APK'}
+        </a>
+      ) : !IOS && install ? (
+        <button type="button" className="btn btn-primary" onClick={install}>
+          Install
+        </button>
+      ) : null}
+      <button type="button" className="appbanner-close" onClick={close} aria-label="Close this banner">
+        <X size={18} aria-hidden="true" />
+      </button>
+    </aside>
+  )
+}
 
 /** Ways to get InBit as an app, matched to the device, plus the link to pass on. */
 export function GetApp() {

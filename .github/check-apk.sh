@@ -16,6 +16,9 @@ wait_for() {
 
 fail() {
   echo "APK check failed: $1"
+  echo "Text on screen:"
+  grep -o 'text="[^"]\+"' ui.xml | head -40
+  adb shell wm size
   adb exec-out screencap -p >screen.png
   adb logcat -d | grep -E "AndroidRuntime|Capacitor|chromium" | tail -80
   exit 1
@@ -26,11 +29,25 @@ adb logcat -c
 adb shell am start -W -n "$APP/.MainActivity" || fail "it did not start"
 wait_for "Try it with a sample week" || fail "the welcome screen never appeared"
 
-# Tap the middle of the button, using its bounds "[x1,y1][x2,y2]".
-read -r x1 y1 x2 y2 < <(grep -o 'Try it with a sample week"[^>]*bounds="[^"]*"' ui.xml | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
-[ -n "${y2:-}" ] || fail "could not locate the sample week button"
-adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
-wait_for "What should I do now" || fail "the day plan never appeared"
+# Taps the middle of an element, using its bounds "[x1,y1][x2,y2]".
+tap() {
+  read -r x1 y1 x2 y2 < <(grep -o "text=\"$1\"[^>]*bounds=\"[^\"]*\"" ui.xml | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+  [ -n "${y2:-}" ] || return 1
+  echo "Tapping '$1' at [$x1,$y1][$x2,$y2]"
+  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+}
+
+# The button can start below the fold, so scroll up to it before tapping.
+opened=0
+for _ in 1 2 3 4; do
+  adb shell input swipe 500 1500 500 900 300
+  sleep 2
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb shell cat /sdcard/ui.xml >ui.xml 2>/dev/null
+  tap "Try it with a sample week" || continue
+  if wait_for "What should I do now"; then opened=1; break; fi
+done
+[ "$opened" = 1 ] || fail "the day plan never appeared"
 
 adb exec-out screencap -p >screen.png
 adb shell pidof "$APP" >/dev/null || fail "it is no longer running"
