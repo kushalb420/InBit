@@ -30,7 +30,7 @@ Points, levels, streaks, quests and stickers are derived from the session log, s
 
 ## Timetable import (`src/lib/readFile.ts`, `src/lib/timetable.ts`)
 
-On the Week screen, import a screenshot or PDF. Text is read in the browser (pdf.js for PDFs, Tesseract for pictures and scans), so the file is not uploaded. It understands days across the top, days down the side, and plain lists. You review every class before it is added.
+On the Week screen, import screenshots or PDFs, several at once if you like (for example one per day from a college app; the highlighted day tab is read, and you can change it). Days you do not provide stay empty, you can add or remove days before saving, and only a day and a time are needed: name and room are optional. Text is read in the browser (pdf.js for PDFs, Tesseract for pictures and scans), so the file is not uploaded. It understands days across the top, days down the side, and plain lists. You review every class before it is added.
 
 For VIT-style slot timetables, give it the registered course list (screenshot, PDF or pasted page text). `src/lib/ffcs.ts` holds the Monday to Friday slot grid and turns slots such as `C2+TC2` or `L9+L10` into class times with venues. If your college changes the grid, update it there.
 

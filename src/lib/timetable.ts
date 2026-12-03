@@ -6,11 +6,14 @@ export interface Word {
   y0: number
   x1: number
   y1: number
+  /** For day names in pictures: how strongly it is highlighted, as on a selected tab. */
+  emphasis?: number
 }
 
 export interface Draft {
   title: string
   room: string
+  /** -1 when the picture does not say which day it is. */
   weekday: number
   start: number
   end: number
@@ -18,7 +21,7 @@ export interface Draft {
 
 const DAY = /^(mon(day)?|tue(s|sday)?|wed(nesday)?|thu(r|rs|rsday)?|fri(day)?|sat(urday)?|sun(day)?)[.:,]?$/i
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
-const dayOf = (text: string) => (DAY.test(text.trim()) ? DAY_KEYS.indexOf(text.trim().slice(0, 3).toLowerCase()) : -1)
+export const dayOf = (text: string) => (DAY.test(text.trim()) ? DAY_KEYS.indexOf(text.trim().slice(0, 3).toLowerCase()) : -1)
 
 const T = String.raw`(\d{1,2})(?:[:.h](\d{2}))?\s*([ap]\.?\s?m\.?)?`
 const RANGE = new RegExp(String.raw`(?<![\w:.])${T}\s*(?:-|–|—|~|\bto\b)\s*${T}(?![\w:])`, 'i')
@@ -231,6 +234,97 @@ function fromList(lines: Word[][]): Draft[] {
   return drafts
 }
 
+/** A room code such as SJT422 or AB1-204. Slot names are too short to match. */
+const VENUE = /\b[A-Z]{2,6}\d?[\s-]?\d{3,4}[A-Z]?\b/
+/** Course-type letters some portals put after the name: "Maths - TH". */
+const TYPE = /\s*[-–—]\s*(TH|ETH|ELA|ELT|LO|SS|TO|PJT|EPJ)\b.*$/
+const SINGLE_AT = /(?<![\w:.])(\d{1,2})(?:[:.](\d{2}))?\s*([ap]\.?\s?m\.?)(?![\w])/i
+
+/** The time on a line that holds nothing else worth reading. */
+function timeLine(line: Word[]) {
+  const text = line.map((w) => w.text).join(' ')
+  const spare = (found: string) => text.replace(found, '').replace(/[^\p{L}\p{N}]/gu, '').length <= 2
+  const range = parseRange(text, true)
+  if (range) return spare(range.found) ? { start: range.start, end: range.end } : null
+  // Only a start time is given: assume an hour. Needs am/pm, so a phone's clock is not taken.
+  const one = text.match(SINGLE_AT)
+  const start = one && spare(one[0]) ? toMinutes(one[1], one[2], one[3]) : null
+  return start === null ? null : { start, end: Math.min(start + 60, 24 * 60) }
+}
+
+/** The day a one-day screen is showing: the only day named, or the highlighted tab. */
+function shownDay(above: Word[]) {
+  const named = above.filter((w) => dayOf(w.text) >= 0)
+  const days = [...new Set(named.map((w) => dayOf(w.text)))]
+  if (days.length === 1) return days[0]
+  const [first, second] = [...named].sort((a, b) => (b.emphasis ?? 0) - (a.emphasis ?? 0))
+  return first && (first.emphasis ?? 0) - (second?.emphasis ?? 0) >= 35 ? dayOf(first.text) : -1
+}
+
+/**
+ * Phone apps often list one day as cards: a time, then the name and room under
+ * it. Returns nothing unless the page really is laid out that way.
+ */
+function fromCards(lines: Word[][], height: number): Draft[] {
+  const times = lines.map(timeLine)
+  const first = times.findIndex(Boolean)
+  if (first < 0) return []
+  // Times written beside the names make it a list instead.
+  if (lines.some((l, i) => !times[i] && parseRange(l.map((w) => w.text).join(' '), true))) return []
+  // Days that head separate sections belong to a list, not to a one-day screen.
+  if (lines.slice(first).some((l) => l.length === 1 && dayOf(l[0].text) >= 0)) return []
+  const weekday = shownDay(lines.slice(0, first).flat())
+
+  const drafts: Draft[] = []
+  let aligned = 0
+  times.forEach((time, i) => {
+    if (!time) return
+    const left = lines[i].find((w) => /\d/.test(w.text))!.x0
+    const under: string[] = []
+    let last = cy(lines[i][0])
+    for (let j = i + 1; j < lines.length && under.length < 3 && !times[j]; j++) {
+      const line = lines[j].filter((w) => w.x0 >= left - height * 2)
+      if (!line.length) continue
+      if (cy(line[0]) - last > height * 4) break
+      // The name starts under the time; anything else belongs to another column.
+      if (!under.length && Math.abs(line[0].x0 - left) > height * 2.5) break
+      under.push(line.map((w) => w.text).join(' '))
+      last = cy(line[0])
+    }
+    if (under.length) aligned++
+
+    const name = under[0] ?? ''
+    if (SKIP.test(name.trim())) return
+    const codeOnly = /^[\W\d]*$/.test(name.replace(VENUE, '').replace(/\b[A-Z]{1,3}\d{1,2}\b/g, ''))
+    // A closing roman numeral two is often read as "Il".
+    const found = codeOnly ? null : describe(name.replace(TYPE, '').replace(/\bIl\b/g, 'II'))
+    const room = found?.room || under.map((u, n) => (n === 0 && found ? '' : u.match(ROOM)?.[0] ?? u.match(VENUE)?.[0])).find(Boolean) || ''
+    drafts.push({ title: found?.title ?? '', room, weekday, start: time.start, end: time.end })
+  })
+  const standalone = times.filter(Boolean).length
+  return aligned * 2 >= standalone ? drafts : []
+}
+
+/** Puts together what several pictures say, filling blanks from one another. */
+export function combine<D extends Draft>(drafts: D[]): D[] {
+  const out: D[] = []
+  for (const draft of drafts) {
+    const same = out.find(
+      (o) =>
+        draft.weekday >= 0 &&
+        o.weekday === draft.weekday &&
+        o.start === draft.start &&
+        o.end === draft.end &&
+        (!o.title || !draft.title || o.title.toLowerCase() === draft.title.toLowerCase()),
+    )
+    if (same) {
+      same.title ||= draft.title
+      same.room ||= draft.room
+    } else out.push({ ...draft })
+  }
+  return out
+}
+
 /** Sorts, removes repeats and joins back-to-back slots of the same class. */
 function tidy(drafts: Draft[]) {
   const out: Draft[] = []
@@ -245,7 +339,7 @@ function tidy(drafts: Draft[]) {
   return out
 }
 
-/** Handles days across the top, days down the side, and plain lists. */
+/** Handles one-day card screens, days across the top, days down the side, and plain lists. */
 export function parseTimetable(pages: Word[][]): Draft[] {
   return tidy(
     pages.flatMap((raw) => {
@@ -254,6 +348,8 @@ export function parseTimetable(pages: Word[][]): Draft[] {
       const height = median(words.map((w) => w.y1 - w.y0))
       const lines = toLines(words, height)
       const phrases = toPhrases(lines, height)
+      const cards = fromCards(lines, height)
+      if (cards.length) return cards
       const across = fromGrid(words, phrases, height, true)
       if (across.length) return across
       const down = fromGrid(words, phrases, height, false)

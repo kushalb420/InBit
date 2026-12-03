@@ -138,21 +138,21 @@ export function ClassForm({ slot, weekday, onClose }: { slot?: ClassSlot; weekda
 
   function save(e: FormEvent) {
     e.preventDefault()
-    if (!draft.title.trim()) return setError('Enter the class name.')
     if (draft.end <= draft.start) return setError('The end time needs to be after the start time.')
     if (!days.length) return setError('Pick at least one day.')
     const clash = data.classes.find((c) => c.id !== draft.id && days.includes(c.weekday) && draft.start < c.end && draft.end > c.start)
     if (clash) return setError(`That overlaps ${clash.title} (${clock(clash.start)}–${clock(clash.end)}). Change the time or day.`)
     // Editing keeps the original id on the first day; extra days become copies.
-    const saved = days.map((day, i) => ({ ...draft, title: draft.title.trim(), weekday: day, id: i ? uid() : draft.id }))
-    update((d) => ({ ...d, classes: saved.reduce(upsert, d.classes) }), slot ? 'Class saved' : `Added ${draft.title.trim()}`)
+    const title = draft.title.trim() || 'Class'
+    const saved = days.map((day, i) => ({ ...draft, title, weekday: day, id: i ? uid() : draft.id }))
+    update((d) => ({ ...d, classes: saved.reduce(upsert, d.classes) }), slot ? 'Class saved' : `Added ${title}`)
     onClose()
   }
 
   return (
     <Sheet title={slot ? 'Edit class' : 'New class'} onClose={onClose}>
       <form onSubmit={save} noValidate>
-        <Field label="Class name">{(id) => <input id={id} value={draft.title} onChange={(e) => set({ title: e.target.value })} />}</Field>
+        <Field label="Class name (optional)">{(id) => <input id={id} value={draft.title} onChange={(e) => set({ title: e.target.value })} />}</Field>
         <Field label="Room (optional)">{(id) => <input id={id} value={draft.room} onChange={(e) => set({ room: e.target.value })} />}</Field>
         <WeekdayPicker label="Days" value={days} onChange={setDays} />
         <div className="pair">

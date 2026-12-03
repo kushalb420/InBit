@@ -3,7 +3,7 @@ import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import ocrCore from 'tesseract.js-core/tesseract-core-simd-lstm.wasm.js?url'
 import ocrWorker from 'tesseract.js/dist/worker.min.js?url'
 import { NATIVE } from '../install'
-import type { Word } from './timetable'
+import { dayOf, type Word } from './timetable'
 
 export const MAX_BYTES = 15 * 1024 * 1024
 const MAX_PAGES = 4
@@ -24,9 +24,49 @@ async function imageToCanvas(file: Blob) {
   context.fillRect(0, 0, canvas.width, canvas.height)
   context.filter = 'grayscale(1) contrast(1.2)'
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  context.filter = 'none'
   bitmap.close()
+  lightenDark(canvas)
+  // Kept before the lines are erased, because a selected tab is often underlined.
+  const original = context.getImageData(0, 0, canvas.width, canvas.height)
   eraseRules(canvas)
-  return canvas
+  return { canvas, original }
+}
+
+/** The text reader expects dark writing on a light page, so turn dark screens over. */
+function lightenDark(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext('2d')!
+  const image = context.getImageData(0, 0, canvas.width, canvas.height)
+  const px = image.data
+  let total = 0
+  for (let i = 0; i < px.length; i += 64) total += px[i]
+  if (total / Math.ceil(px.length / 64) > 110) return
+  for (let i = 0; i < px.length; i += 4) px[i] = px[i + 1] = px[i + 2] = 255 - px[i]
+  context.putImageData(image, 0, 0)
+}
+
+/**
+ * How much a word stands out: an underline beneath it counts most, otherwise the
+ * strength of its ink, since unselected tabs are usually faded.
+ */
+function emphasis(image: ImageData, word: Word) {
+  const { width, height, data } = image
+  const x0 = Math.max(0, Math.floor(word.x0))
+  const x1 = Math.min(width, Math.ceil(word.x1))
+  const size = word.y1 - word.y0
+  const grey = (x: number, y: number) => data[(y * width + x) * 4]
+
+  const ink: number[] = []
+  for (let y = Math.max(0, Math.floor(word.y0)); y < Math.min(height, word.y1); y++) for (let x = x0; x < x1; x++) ink.push(grey(x, y))
+  ink.sort((a, b) => a - b)
+  const strength = 255 - (ink[Math.floor(ink.length * 0.08)] ?? 255)
+
+  for (let y = Math.ceil(word.y1 + size * 0.5); y < Math.min(height, word.y1 + size * 3.5); y++) {
+    let dark = 0
+    for (let x = x0; x < x1; x++) if (grey(x, y) < 110) dark++
+    if (dark > (x1 - x0) * 0.8) return 1000 + strength
+  }
+  return strength
 }
 
 /**
@@ -81,7 +121,7 @@ function mergeWords(first: Word[], second: Word[]) {
 /** Where the app is published. */
 const SITE = 'https://kushalb420.github.io/InBit/'
 
-async function recognise(pages: HTMLCanvasElement[], progress: Progress): Promise<Word[][]> {
+async function recognise(pages: HTMLCanvasElement[], progress: Progress, originals: ImageData[] = []): Promise<Word[][]> {
   // The Android app leaves the reader's large files out and takes them from the site.
   if (NATIVE && !navigator.onLine) {
     throw new Error('Reading a picture needs the internet in this app. Connect and try again, or paste your registration page instead.')
@@ -115,7 +155,8 @@ async function recognise(pages: HTMLCanvasElement[], progress: Progress): Promis
         const usable = words.filter((w) => w.confidence > 10 && /[\p{L}\p{N}–—-]/u.test(w.text))
         found = mergeWords(found, usable.map((w) => ({ text: w.text, ...w.bbox })))
       }
-      out.push(found)
+      const original = originals[page]
+      out.push(original ? found.map((w) => (dayOf(w.text) >= 0 ? { ...w, emphasis: emphasis(original, w) } : w)) : found)
     }
     return out
   } finally {
@@ -176,5 +217,6 @@ export async function readWords(file: File, progress: Progress): Promise<Word[][
   if (file.size > MAX_BYTES) throw new Error('That file is over 15 MB. Try a smaller screenshot or export.')
   if (isPdf(file)) return readPdf(file, progress)
   if (!file.type.startsWith('image/')) throw new Error('Choose a PNG, JPG, WebP or PDF file.')
-  return recognise([await imageToCanvas(file)], progress)
+  const { canvas, original } = await imageToCanvas(file)
+  return recognise([canvas], progress, [original])
 }

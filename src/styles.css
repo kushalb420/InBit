@@ -405,3 +405,11 @@ textarea { resize: vertical; }
 .signin { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 .signin-box { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 .btn-google { background: var(--paper); }
+.import-files, .import-day { display: grid; gap: 10px; }
+.import-files li { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); }
+.import-files li span { overflow-wrap: anywhere; }
+.import-day h3 { margin-top: 6px; }
+.import-day .import-head .btn { min-height: 40px; padding: 6px 12px; }
+.import-more { position: relative; cursor: pointer; }
+.import-more input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.import-more:focus-within { outline: 3px solid var(--forest); outline-offset: 2px; }

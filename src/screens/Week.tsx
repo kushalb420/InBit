@@ -7,7 +7,7 @@ import type { ClassSlot } from '../lib/types'
 import { useStore } from '../store'
 
 export function Week() {
-  const { data, now } = useStore()
+  const { data, now, update } = useStore()
   const [editing, setEditing] = useState<{ slot?: ClassSlot; weekday: number } | null>(null)
   const [importing, setImporting] = useState(false)
   const today = weekdayOf(now.date)
@@ -21,7 +21,7 @@ export function Week() {
         <h1>Timetable</h1>
         <p>The fixed part of your week. Everything else flows around it.</p>
         <button type="button" className="btn btn-dark import-open" onClick={() => setImporting(true)}>
-          <FileUp size={18} aria-hidden="true" /> Import from screenshot or PDF
+          <FileUp size={18} aria-hidden="true" /> Import from screenshots or PDF
         </button>
       </header>
 
@@ -65,6 +65,15 @@ export function Week() {
               <button type="button" className="open-slot" onClick={() => setEditing({ weekday })}>
                 <Plus size={16} aria-hidden="true" /> Add class
               </button>
+              {classes.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  onClick={() => update((d) => ({ ...d, classes: d.classes.filter((c) => c.weekday !== weekday) }), `Cleared ${name}`)}
+                >
+                  Clear {name}
+                </button>
+              )}
             </section>
           )
         })}
