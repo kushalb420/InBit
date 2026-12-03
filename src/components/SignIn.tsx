@@ -30,6 +30,17 @@ export function SignIn() {
     setBusy(false)
   }
 
+  // Not marked busy: some browsers never report back from the Google window, and email must stay usable.
+  function google() {
+    setError('')
+    setNote('')
+    social.google().catch((err) => setError(explain(err)))
+  }
+
+  // Google cannot sign people in from inside the Android app, and its window never
+  // returns to an iPhone or iPad app opened from the Home Screen.
+  const homeScreen = (navigator as Navigator & { standalone?: boolean }).standalone === true
+
   function submit(e: FormEvent) {
     e.preventDefault()
     if (mode === 'register' && !name.trim()) return setError('Type the name your friends should see.')
@@ -46,11 +57,10 @@ export function SignIn() {
 
   return (
     <div className="signin">
-      {/* Google refuses to sign people in from inside an app's built-in web view. */}
-      {NATIVE ? (
-        <p className="hint">Use email here. Google sign-in works on the website for now.</p>
+      {NATIVE || homeScreen ? (
+        <p className="hint">Use email here. Google sign-in does not work in the installed app yet.</p>
       ) : (
-        <button type="button" className="btn btn-google" disabled={busy} onClick={() => run(social.google)}>
+        <button type="button" className="btn btn-google" disabled={busy} onClick={google}>
           <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
             <path fill="#4285F4" d="M45 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.800c-.5 2.7-2 5-4.4 6.6v5.5h7.100C42.700 36.800 45 31.200 45 24.500Z" />
             <path fill="#34A853" d="M24 46c5.900 0 10.900-2 14.500-5.400l-7.100-5.500c-2 1.3-4.5 2.1-7.4 2.1-5.700 0-10.500-3.800-12.300-9H4.400v5.700C8 41.100 15.4 46 24 46Z" />
