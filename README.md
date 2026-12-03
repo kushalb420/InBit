@@ -54,6 +54,12 @@ Pushing to `main` publishes the app to GitHub Pages (`.github/workflows/pages.ym
 
 Open the published address on a phone and choose "Install app" (Android) or "Add to Home Screen" (iPhone). It gets its own icon, opens full screen and works offline. The text-reading files for timetable import are saved the first time you use them.
 
+### Android APK
+
+The same workflow builds an Android app (Capacitor, `android/`) and publishes it at `InBit.apk` beside the site. Android 8 or newer. It is signed with a debug key held in the workflow cache: if that cache expires, uninstall the old app before installing a newer one, which erases its data.
+
+There is no iOS app. Building one needs a Mac and a paid Apple Developer account, so on iPhone use "Add to Home Screen".
+
 Pages serves files only, so friends and sharing are switched off there. They need `npm start` on a server with persistent storage.
 
 ## Authors

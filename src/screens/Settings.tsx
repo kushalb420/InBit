@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Choice, Field, Sheet, TimeField } from '../components/ui'
 import { emptyData } from '../data/sample'
-import { useInstall } from '../install'
+import { NATIVE, useInstall } from '../install'
+import { NO_SERVER } from '../lib/api'
 import type { Preferences } from '../lib/types'
 import { useStore } from '../store'
 
@@ -89,6 +90,7 @@ export function Settings() {
         </div>
       </form>
 
+      {!NATIVE && (
       <section className="panel">
         <h2>Install the app</h2>
         {install ? (
@@ -98,7 +100,14 @@ export function Settings() {
         ) : (
           <p className="hint">On Android, open the browser menu and choose “Install app” or “Add to Home screen”. On iPhone, use Share, then “Add to Home Screen”.</p>
         )}
+        {/* The published site carries the Android package beside it. */}
+        {NO_SERVER && (
+          <a className="btn" href={`${import.meta.env.BASE_URL}InBit.apk`} download>
+            Download for Android (APK)
+          </a>
+        )}
       </section>
+      )}
 
       <section className="panel">
         <h2>Your data</h2>

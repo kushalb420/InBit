@@ -1,4 +1,8 @@
+import { Capacitor } from '@capacitor/core'
 import { useSyncExternalStore } from 'react'
+
+/** True inside the Android app. */
+export const NATIVE = Capacitor.isNativePlatform()
 
 interface InstallPrompt extends Event {
   prompt: () => Promise<void>
@@ -18,7 +22,7 @@ export function setUpApp() {
     set(event as InstallPrompt)
   })
   window.addEventListener('appinstalled', () => set(null))
-  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  if (!NATIVE && import.meta.env.PROD && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
   }
 }
