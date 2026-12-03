@@ -11,7 +11,6 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "start": "node server/server.mjs",
     "test": "vitest run"
   },
   "dependencies": {
@@ -20,6 +19,7 @@
     "@fontsource-variable/dm-sans": "^5.3.0",
     "@fontsource-variable/fraunces": "^5.3.0",
     "@fontsource/dm-mono": "^5.3.0",
+    "firebase": "^13.4.0",
     "lucide-react": "^1.86.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

@@ -36,8 +36,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event
   const url = new URL(request.url)
-  // Friends requests always go to the network.
-  if (request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api')) return
+  if (request.method !== 'GET' || url.origin !== location.origin) return
   if (request.mode === 'navigate') {
     // Newest page when online, saved page when not.
     event.respondWith(fetch(request).catch(() => caches.match('./', { ignoreVary: true })))

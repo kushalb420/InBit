@@ -3,10 +3,12 @@ import { GetApp } from '../components/GetApp'
 import { Choice, Field, Sheet, TimeField } from '../components/ui'
 import { emptyData } from '../data/sample'
 import type { Preferences } from '../lib/types'
+import { useSocial } from '../social'
 import { useStore } from '../store'
 
 export function Settings() {
   const { data, update } = useStore()
+  const { me, signOut } = useSocial()
   const [draft, setDraft] = useState<Preferences>(data.prefs)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
@@ -88,11 +90,31 @@ export function Settings() {
         </div>
       </form>
 
+      <section className="panel">
+        <h2>Account</h2>
+        {me ? (
+          <>
+            <p className="hint">
+              Signed in as <strong>{me.name}</strong> (@{me.username}).
+            </p>
+            <button type="button" className="btn" onClick={signOut}>
+              Sign out
+            </button>
+          </>
+        ) : (
+          <a className="btn" href="#/friends">
+            Sign in or create an account
+          </a>
+        )}
+      </section>
+
       <GetApp />
 
       <section className="panel">
         <h2>Your data</h2>
-        <p className="hint">Everything is stored in this browser only. Nothing is sent anywhere.</p>
+        <p className="hint">
+          Your planner is stored on this device. If you sign in, your name, email and whatever you let friends see are also kept on Google’s Firebase servers.
+        </p>
         <button type="button" className="btn btn-quiet" onClick={() => setConfirming(true)}>
           Erase all data
         </button>

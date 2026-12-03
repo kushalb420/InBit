@@ -1,74 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { SignIn } from '../components/SignIn'
 import { Empty, Field, Sheet } from '../components/ui'
-import { api, NO_SERVER, type Friend, type FriendDetail, type Sharing } from '../lib/api'
+import { explain } from '../lib/errors'
+import type { Friend, FriendDetail, Sharing } from '../lib/share'
 import { clock, formatDate, DAY_NAMES } from '../lib/time'
 import { useSocial } from '../social'
 import { useStore } from '../store'
-
-function SignIn() {
-  const { signIn, offline, refresh } = useSocial()
-  const { data } = useStore()
-  const [mode, setMode] = useState<'login' | 'register'>('register')
-  const [username, setUsername] = useState('')
-  const [name, setName] = useState(data.prefs.name)
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      await signIn(mode, { username, password, name })
-    } catch (err) {
-      setError((err as Error).message)
-      setBusy(false)
-    }
-  }
-
-  return (
-    <>
-      <div className="tabs" role="group" aria-label="Account">
-        <button type="button" aria-pressed={mode === 'register'} onClick={() => setMode('register')}>
-          Create account
-        </button>
-        <button type="button" aria-pressed={mode === 'login'} onClick={() => setMode('login')}>
-          Sign in
-        </button>
-      </div>
-      <form className="folder" onSubmit={submit} noValidate>
-        {offline && (
-          <p className="error" role="alert">
-            {offline}{' '}
-            <button type="button" className="chip" onClick={refresh}>
-              Try again
-            </button>
-          </p>
-        )}
-        <Field label="Username" hint={mode === 'register' ? 'Friends use this to find you.' : undefined}>
-          {(id) => <input id={id} value={username} autoComplete="username" autoCapitalize="none" spellCheck={false} onChange={(e) => setUsername(e.target.value)} />}
-        </Field>
-        {mode === 'register' && (
-          <Field label="Name friends see">{(id) => <input id={id} value={name} autoComplete="name" onChange={(e) => setName(e.target.value)} />}</Field>
-        )}
-        <Field label="Password" hint={mode === 'register' ? 'At least 8 characters. It cannot be reset yet, so keep it safe.' : undefined}>
-          {(id) => (
-            <input id={id} type="password" value={password} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} onChange={(e) => setPassword(e.target.value)} />
-          )}
-        </Field>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" className="btn btn-dark" disabled={busy}>
-          {mode === 'register' ? 'Create my account' : 'Sign in'}
-        </button>
-      </form>
-    </>
-  )
-}
 
 function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -90,6 +27,7 @@ function ago(time: number | null) {
 
 function FriendSheet({ friend, onClose }: { friend: Friend; onClose: () => void }) {
   const { now } = useStore()
+  const { detail: load } = useSocial()
   const [detail, setDetail] = useState<FriendDetail | null>(null)
   const [error, setError] = useState('')
   const [view, setView] = useState<'timetable' | 'gaps'>('timetable')
@@ -97,13 +35,19 @@ function FriendSheet({ friend, onClose }: { friend: Friend; onClose: () => void 
   // Reload when they change what they show, which arrives with the friend list.
   useEffect(() => {
     let live = true
-    api<FriendDetail>('GET', `/friends/${friend.id}`)
-      .then((d) => live && setDetail(d))
-      .catch((e: Error) => live && setError(e.message))
+    load(friend.id)
+      .then((d) => {
+        if (!live) return
+        setDetail(d)
+        setError('')
+      })
+      .catch((e) => live && setError(explain(e)))
     return () => {
       live = false
     }
-  }, [friend.id, friend.updated, friend.theyShare.timetable, friend.theyShare.gaps])
+    // load is recreated on each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [friend.id, friend.theyShare.timetable, friend.theyShare.gaps])
 
   const days = detail?.timetable ? DAY_NAMES.map((name, weekday) => ({ name, classes: detail.timetable!.filter((c) => c.weekday === weekday).sort((a, b) => a.start - b.start) })).filter((d) => d.classes.length) : []
   const upcoming = detail?.gaps?.filter((g) => g.date > now.date || (g.date === now.date && g.end > now.minute)) ?? []
@@ -112,7 +56,7 @@ function FriendSheet({ friend, onClose }: { friend: Friend; onClose: () => void 
   return (
     <Sheet title={friend.name} onClose={onClose}>
       <p className="hint">
-        @{friend.username}. {ago(friend.updated)}.
+        @{friend.username}.{detail && ` ${ago(detail.updated)}.`}
       </p>
       <div className="chips" role="group" aria-label="What to view">
         <button type="button" className="chip" aria-pressed={view === 'timetable'} onClick={() => setView('timetable')}>
@@ -186,52 +130,36 @@ function FriendSheet({ friend, onClose }: { friend: Friend; onClose: () => void 
 }
 
 export function Friends() {
-  return NO_SERVER ? (
-    <div className="page">
-      <header className="page-head">
-        <h1>Friends</h1>
-      </header>
-      <div className="folder">
-        <Empty title="Not on this version yet">
-          <p>Sharing timetables with friends needs the InBit server, which this free web version does not have. Everything else works.</p>
-        </Empty>
-      </div>
-    </div>
-  ) : (
-    <FriendsHome />
-  )
-}
-
-function FriendsHome() {
-  const { me, lists, offline, change, signOut, refresh } = useSocial()
+  const social = useSocial()
+  const { me, lists, offline, signOut, refresh } = social
   const { notify } = useStore()
   const [username, setUsername] = useState('')
   const [error, setError] = useState('')
-  const [openId, setOpenId] = useState<number | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
   const [removing, setRemoving] = useState<Friend | null>(null)
 
-  const run = (method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown, done?: string) =>
-    change(method, path, body)
+  const run = (action: Promise<void>, done?: string) =>
+    action
       .then(() => {
         setError('')
         if (done) notify(done)
         return true
       })
-      .catch((e: Error) => {
-        setError(e.message)
+      .catch((e) => {
+        setError(explain(e))
         return false
       })
 
   async function add(e: FormEvent) {
     e.preventDefault()
     if (!username.trim()) return setError('Type your friend’s username.')
-    if (await run('POST', '/friends', { username }, 'Request sent')) setUsername('')
+    if (await run(social.addFriend(username), 'Done')) setUsername('')
   }
 
-  const share = (friend: Friend, patch: Partial<Sharing>) => run('PUT', `/friends/${friend.id}/sharing`, { ...friend.iShare, ...patch })
+  const share = (friend: Friend, patch: Partial<Sharing>) => run(social.share(friend.id, { ...friend.iShare, ...patch }))
 
   async function gapsForAll(gaps: boolean) {
-    for (const f of lists!.friends) await share(f, { gaps })
+    for (const f of lists!.friends) if (!(await share(f, { gaps }))) return
     notify(gaps ? 'All friends can see your gap plans' : 'Your gap plans are private')
   }
 
@@ -240,9 +168,7 @@ function FriendsHome() {
   // Show new requests and replies as soon as the screen opens.
   useEffect(() => {
     refresh()
-    // refresh is recreated on each render; this runs once per visit.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [refresh])
 
   return (
     <div className="page">
@@ -251,10 +177,24 @@ function FriendsHome() {
         <p>Compare weeks. You decide who sees what.</p>
       </header>
 
-      {me === undefined ? (
-        <p role="status">Loading…</p>
-      ) : !me || !lists ? (
+      {me === null ? (
         <SignIn />
+      ) : !me || !lists ? (
+        offline ? (
+          <div className="panel">
+            <p className="error" role="alert">
+              {offline}
+            </p>
+            <button type="button" className="btn" onClick={refresh}>
+              Try again
+            </button>
+            <button type="button" className="btn btn-quiet" onClick={signOut}>
+              Sign out
+            </button>
+          </div>
+        ) : (
+          <p role="status">Loading…</p>
+        )
       ) : (
         <>
           <form className="panel add-friend" onSubmit={add} noValidate>
@@ -285,10 +225,10 @@ function FriendsHome() {
                       <strong>{p.name}</strong>
                       <small>@{p.username}</small>
                     </span>
-                    <button type="button" className="btn btn-primary" onClick={() => run('POST', `/friends/${p.id}/accept`, undefined, `You and ${p.name} are friends`)}>
+                    <button type="button" className="btn btn-primary" onClick={() => run(social.accept(p.id), `You and ${p.name} are friends`)}>
                       Accept
                     </button>
-                    <button type="button" className="btn btn-quiet" onClick={() => run('DELETE', `/friends/${p.id}`, undefined, 'Request declined')}>
+                    <button type="button" className="btn btn-quiet" onClick={() => run(social.remove(p.id), 'Request declined')}>
                       Decline
                     </button>
                   </li>
@@ -307,7 +247,7 @@ function FriendsHome() {
                       <strong>{p.name}</strong>
                       <small>@{p.username}</small>
                     </span>
-                    <button type="button" className="btn btn-quiet" onClick={() => run('DELETE', `/friends/${p.id}`, undefined, 'Request cancelled')}>
+                    <button type="button" className="btn btn-quiet" onClick={() => run(social.remove(p.id), 'Request cancelled')}>
                       Cancel request
                     </button>
                   </li>
@@ -377,7 +317,7 @@ function FriendsHome() {
               type="button"
               className="btn btn-primary"
               onClick={() => {
-                run('DELETE', `/friends/${removing.id}`, undefined, `Removed ${removing.name}`)
+                run(social.remove(removing.id), `Removed ${removing.name}`)
                 setRemoving(null)
               }}
             >

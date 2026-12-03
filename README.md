@@ -42,13 +42,17 @@ Merged cells, handwriting, rotated photos and non-English text are likely to be 
 
 Drag the handle on any planned session (or tap it) and a tray lists the gaps on that day that can hold it. Drop it on a time. A session you place is pinned (as are that task's other sessions that day, where they already were) and the rest of the plan flows around it, until you log it, push it back, or choose "Let InBit pick the time". Moving applies to that day only, so a repeating activity keeps its usual planning on other days.
 
-## Friends and sharing (`server/`)
+## Accounts, friends and sharing (Firebase)
 
-Students create an account, add each other by username, and accept requests. For each friend separately you choose whether they see your timetable (on by default) and your gap plans (off by default). The server enforces this, and your app uploads nothing that no friend is allowed to see.
+The first screen offers Google sign-in, sign up and sign in by email, or carrying on without an account. Accounts and friends live in a free Firebase project (Authentication and Firestore); the planner itself stays on the device.
 
-`npm run dev` includes the server. To run the built app: `npm run build`, then `npm start` (this computer only) or `npm start -- --lan` (others on your Wi-Fi). Accounts are stored in `~/.inbit/inbit.db`; set `INBIT_DB` to change that.
+Friends add each other by username and accept requests. For each friend separately you choose whether they see your timetable (on by default) and your gap plans (off by default). `firestore.rules` enforces this, and your app uploads nothing that no friend is allowed to see. A friend sees your plan as of the last time your app was open.
 
-Friends on other networks need the server hosted online with HTTPS. There is no password reset. A friend sees your plan as of the last time your app was open.
+- Code: `src/lib/firebase.ts` (sign-in), `src/lib/cloud.ts` (friends), `firestore.rules` (privacy).
+- The web keys in `firebase.ts` identify the project and are not secrets.
+- The rules are not deployed automatically. After changing `firestore.rules`, paste it into the Firebase console under Firestore → Rules and publish.
+- `rules/friends.test.ts` checks the code and rules together on Firebase's emulators in the publishing workflow. To run it yourself you need Java: `npx firebase-tools emulators:exec --only auth,firestore --project demo-inbit "npx vitest run rules"`.
+- Google sign-in works on the website, not yet in the Android app. Email sign-in works in both.
 
 ## Free hosting and installing
 
@@ -62,8 +66,6 @@ The same workflow builds an Android app (Capacitor, `android/`) and publishes it
 
 There is no iOS app. Building one needs a Mac and a paid Apple Developer account, so on iPhone use "Add to Home Screen".
 
-Pages serves files only, so friends and sharing are switched off there. They need `npm start` on a server with persistent storage.
-
 ## Authors
 
 - [kushalb420](https://github.com/kushalb420)
@@ -72,5 +74,6 @@ Pages serves files only, so friends and sharing are switched off there. They nee
 ## Limits
 
 - Your own data lives in this browser's `localStorage`. Accounts are only for friends; there is no sync or backup.
+- Accounts cannot yet be deleted from inside the app; the project owner can do it in the Firebase console.
 - No notifications.
 - Sessions are on the honour system.

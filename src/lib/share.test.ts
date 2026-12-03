@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sampleData } from '../data/sample'
-import { buildSnapshot, type Friend } from './api'
+import { buildSnapshot, type Friend } from './share'
 import { buildPlan } from './scheduler'
 
 const TODAY = '2026-11-30'
@@ -8,10 +8,9 @@ const data = sampleData(TODAY)
 const plan = buildPlan(data, { date: TODAY, minute: 0 })
 
 const friend = (timetable: boolean, gaps: boolean): Friend => ({
-  id: 1,
+  id: '1',
   username: 'a',
   name: 'A',
-  updated: null,
   iShare: { timetable, gaps },
   theyShare: { timetable: true, gaps: true },
 })

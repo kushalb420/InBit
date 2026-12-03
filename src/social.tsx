@@ -1,53 +1,102 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api, ApiError, buildSnapshot, NO_SERVER, type FriendLists, type Person } from './lib/api'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { explain } from './lib/errors'
+import { buildSnapshot, type FriendDetail, type FriendLists, type Person, type Sharing } from './lib/share'
 import { useStore } from './store'
+
+type Cloud = typeof import('./lib/firebase')
+
+// Fetched after the first screen, so the planner never waits for it.
+let loading: Promise<Cloud> | null = null
+const cloud = () =>
+  (loading ??= import('./lib/firebase').catch((error) => {
+    loading = null
+    throw Object.assign(new Error(), { code: 'unavailable', cause: error })
+  }))
 
 interface Social {
   /** undefined while checking, null when signed out. */
   me: Person | null | undefined
   lists: FriendLists | null
   offline: string
-  /** Runs a request that returns the new friend lists. */
-  change: (method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) => Promise<void>
-  signIn: (mode: 'login' | 'register', details: { username: string; password: string; name: string }) => Promise<void>
+  register: (name: string, email: string, password: string) => Promise<void>
+  login: (email: string, password: string) => Promise<void>
+  google: () => Promise<void>
+  resetPassword: (email: string) => Promise<void>
   signOut: () => Promise<void>
   refresh: () => Promise<void>
+  addFriend: (username: string) => Promise<void>
+  accept: (id: string) => Promise<void>
+  remove: (id: string) => Promise<void>
+  share: (id: string, sharing: Sharing) => Promise<void>
+  detail: (id: string) => Promise<FriendDetail>
 }
 
 const Context = createContext<Social | null>(null)
 
 export function SocialProvider({ children }: { children: ReactNode }) {
-  const { data, plan, now, notify } = useStore()
+  const { data, plan, now, notify, update } = useStore()
   const [me, setMe] = useState<Person | null | undefined>(undefined)
   const [lists, setLists] = useState<FriendLists | null>(null)
   const [offline, setOffline] = useState('')
+  const uid = useRef<string | null>(null)
+  const name = useRef('')
 
-  const forget = useCallback(() => {
-    setMe(null)
-    setLists(null)
+  /** Loads the profile and friend lists of whoever is signed in. */
+  const refresh = useCallback(async () => {
+    try {
+      const api = await cloud()
+      const id = uid.current
+      if (!id) return
+      const profile = await api.ensureProfile(api.db, id, name.current)
+      const next = await api.friendLists(api.db, id)
+      if (uid.current !== id) return
+      setMe(profile)
+      setLists(next)
+      setOffline('')
+    } catch (error) {
+      setOffline(explain(error))
+    }
   }, [])
 
-  const refresh = useCallback(async () => {
-    if (NO_SERVER) return forget()
-    try {
-      const { me } = await api<{ me: Person | null }>('GET', '/me')
-      setOffline('')
-      if (!me) return forget()
-      setMe(me)
-      setLists(await api<FriendLists>('GET', '/friends'))
-    } catch (error) {
-      setOffline((error as Error).message)
-      setMe((current) => current ?? null)
-    }
-  }, [forget])
-
   useEffect(() => {
-    refresh()
+    let stop = () => {}
+    let live = true
+    cloud()
+      .then((api) => {
+        if (!live) return
+        stop = api.watch((user) => {
+          uid.current = user?.uid ?? null
+          if (!user) {
+            setMe(null)
+            setLists(null)
+            setOffline('')
+            return
+          }
+          name.current = api.nameFor(user)
+          setMe(undefined)
+          refresh()
+        })
+      })
+      .catch((error) => {
+        setOffline(explain(error))
+        setMe(null)
+      })
+    return () => {
+      live = false
+      stop()
+    }
   }, [refresh])
+
+  // The planner greets people by name; fill it in if they have not.
+  useEffect(() => {
+    if (me && !data.prefs.name) update((d) => ({ ...d, prefs: { ...d.prefs, name: me.name.split(' ')[0] } }))
+    // Only when the account changes, so a name cleared on purpose stays cleared.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me?.id, data.onboarded])
 
   useEffect(() => {
     if (!me) return
-    const id = setInterval(() => document.visibilityState === 'visible' && refresh(), 20_000)
+    const id = setInterval(() => document.visibilityState === 'visible' && refresh(), 60_000)
     return () => clearInterval(id)
   }, [me, refresh])
 
@@ -57,18 +106,22 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     [me, lists, data, plan, now.date],
   )
   useEffect(() => {
-    if (!snapshot) return
+    if (!snapshot || !me) return
     const id = setTimeout(() => {
-      api('PUT', '/snapshot', JSON.parse(snapshot)).catch((error: Error) => notify(`Friends are seeing an older plan. ${error.message}`))
-    }, 800)
+      cloud()
+        .then((api) => api.publishSnapshot(api.db, me.id, JSON.parse(snapshot)))
+        .catch((error) => notify(`Friends are seeing an older plan. ${explain(error)}`))
+    }, 1500)
     return () => clearTimeout(id)
     // notify is recreated on each render; only a changed snapshot should upload.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snapshot, me?.id])
 
-  const expired = (error: unknown) => {
-    if (error instanceof ApiError && error.status === 401) forget()
-    throw error
+  /** Runs one change as the signed-in student, then reloads the lists. */
+  const change = async (run: (api: Cloud, me: string) => Promise<unknown>) => {
+    const api = await cloud()
+    await run(api, uid.current!)
+    await refresh()
   }
 
   const value: Social = {
@@ -76,21 +129,18 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     lists,
     offline,
     refresh,
-    change: async (method, path, body) => {
-      try {
-        setLists(await api<FriendLists>(method, path, body))
-      } catch (error) {
-        expired(error)
-      }
-    },
-    signIn: async (mode, details) => {
-      const result = await api<{ me: Person }>('POST', `/${mode}`, details)
-      setLists(await api<FriendLists>('GET', '/friends'))
-      setMe(result.me)
-    },
-    signOut: async () => {
-      await api('POST', '/logout').catch(() => {})
-      forget()
+    register: async (typed, email, password) => (await cloud()).register(typed, email, password),
+    login: async (email, password) => (await cloud()).login(email, password),
+    google: async () => (await cloud()).google(),
+    resetPassword: async (email) => (await cloud()).resetPassword(email),
+    signOut: async () => (await cloud()).logout(),
+    addFriend: (username) => change((api, id) => api.addFriend(api.db, id, username)),
+    accept: (other) => change((api, id) => api.accept(api.db, id, other)),
+    remove: (other) => change((api, id) => api.remove(api.db, id, other)),
+    share: (other, sharing) => change((api, id) => api.setSharing(api.db, id, other, sharing)),
+    detail: async (other) => {
+      const api = await cloud()
+      return api.friendDetail(api.db, uid.current!, other)
     },
   }
 

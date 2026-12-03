@@ -1,8 +1,9 @@
 import { Download, Share, X } from 'lucide-react'
 import { useState } from 'react'
 import { NATIVE, useInstall } from '../install'
-import { NO_SERVER } from '../lib/api'
 
+/** True on the published site, which has the Android package beside it. */
+const PUBLISHED = import.meta.env.VITE_PUBLISHED === 'true'
 const agent = navigator.userAgent
 const ANDROID = /android/i.test(agent)
 // iPads describe themselves as Macs, but a Mac has no touch screen.
@@ -43,7 +44,7 @@ export function AppBanner() {
         <strong>Get InBit as an app</strong>
         <span>{IOS ? 'Tap Share, then “Add to Home Screen”.' : 'One tap from your home screen.'}</span>
       </p>
-      {!IOS && NO_SERVER ? (
+      {!IOS && PUBLISHED ? (
         <a className="btn btn-primary" href={`${import.meta.env.BASE_URL}InBit.apk`} download="InBit.apk">
           <Download size={16} aria-hidden="true" /> {ANDROID ? 'Download' : 'Android APK'}
         </a>
@@ -85,7 +86,7 @@ export function GetApp() {
       {!installed() && (
         <>
           {/* Only the published site carries the Android package beside it. */}
-          {NO_SERVER && !IOS && (
+          {PUBLISHED && !IOS && (
             <>
               <a className="btn btn-primary" href={`${import.meta.env.BASE_URL}InBit.apk`} download="InBit.apk">
                 <Download size={18} aria-hidden="true" /> Download for Android (APK)

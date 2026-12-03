@@ -13,6 +13,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The friends code and firestore.rules, run together on Firebase's local emulators.
+  test-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npx --yes firebase-tools@15.38.1 emulators:exec --only auth,firestore --project demo-inbit "npx vitest run rules"
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -25,8 +41,8 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          # Pages serves files only, so the friends feature is switched off.
-          VITE_NO_SERVER: 'true'
+          # Offers the Android download that is published beside the site.
+          VITE_PUBLISHED: 'true'
 
       # The Android app wraps the same build, and is published next to the site.
       - uses: actions/setup-java@v4
@@ -92,7 +108,7 @@ jobs:
 
   publish:
     # Nothing goes live unless the APK opened and worked.
-    needs: [build, test-apk]
+    needs: [test-rules, build, test-apk]
     runs-on: ubuntu-latest
     permissions:
       pages: write

@@ -1,0 +1,81 @@
+// Who may read and write what. This is where each friend's privacy choice is enforced.
+// Publish changes in the Firebase console under Firestore → Rules.
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function pair(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function linkPath(a, b) { return /databases/$(database)/documents/links/$(pair(a, b)); }
+    function friends(a, b) { return exists(linkPath(a, b)) && get(linkPath(a, b)).data.accepted == true; }
+
+    // With no choice saved, a friend sees the timetable and not the gap plans.
+    function shows(owner, viewer, part) {
+      let path = /databases/$(database)/documents/users/$(owner)/shares/$(viewer);
+      return exists(path) ? get(path).data[part] == true : part == 'timetable';
+    }
+
+    match /usernames/{username} {
+      // Looking up a name you were given is allowed; listing everyone is not.
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && username.matches('^[a-z0-9_.]{3,30}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == me()
+        && getAfter(/databases/$(database)/documents/users/$(me())).data.username == username;
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn();
+      allow create: if signedIn() && uid == me()
+        && request.resource.data.keys().hasOnly(['name', 'username'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 40
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == me();
+
+      match /shares/{viewer} {
+        allow read: if signedIn() && (me() == uid || me() == viewer);
+        allow create, update: if signedIn() && me() == uid && viewer != uid
+          && request.resource.data.keys().hasOnly(['timetable', 'gaps'])
+          && request.resource.data.timetable is bool
+          && request.resource.data.gaps is bool;
+        // The other side may clear it only while ending the friendship, so it cannot reset a "hidden".
+        allow delete: if signedIn() && (me() == uid || (me() == viewer && !existsAfter(linkPath(uid, viewer))));
+      }
+
+      match /shared/{part} {
+        allow read: if signedIn()
+          && (me() == uid || (part in ['timetable', 'gaps'] && friends(uid, me()) && shows(uid, me(), part)));
+        allow create, update: if signedIn() && me() == uid && part in ['timetable', 'gaps']
+          && request.resource.data.keys().hasOnly(['items', 'updated'])
+          && request.resource.data.items is list
+          && request.resource.data.items.size() <= 400
+          && request.resource.data.updated is int;
+      }
+    }
+
+    match /links/{id} {
+      allow read: if signedIn() && me() in resource.data.members;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['members', 'from', 'accepted'])
+        && request.resource.data.members is list
+        && request.resource.data.members.size() == 2
+        && request.resource.data.members[0] < request.resource.data.members[1]
+        && id == request.resource.data.members[0] + '_' + request.resource.data.members[1]
+        && me() in request.resource.data.members
+        && request.resource.data.from == me()
+        && request.resource.data.accepted == false
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.members[0]))
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.members[1]));
+      // Only the person who was asked can say yes.
+      allow update: if signedIn()
+        && me() in resource.data.members
+        && me() != resource.data.from
+        && request.resource.data.accepted == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted']);
+      allow delete: if signedIn() && me() in resource.data.members;
+    }
+  }
+}

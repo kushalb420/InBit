@@ -9,6 +9,7 @@ import './styles.css'
 import { App } from './App'
 import { setUpApp } from './install'
 import { SocialProvider } from './social'
+import { FirstSignIn } from './screens/FirstSignIn'
 import { StoreProvider } from './store'
 
 setUpApp()
@@ -17,7 +18,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <StoreProvider>
       <SocialProvider>
-        <App />
+        <FirstSignIn>
+          <App />
+        </FirstSignIn>
       </SocialProvider>
     </StoreProvider>
   </StrictMode>,

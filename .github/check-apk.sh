@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the APK on an emulator, opens it, and taps into a sample week.
+# Installs the APK on an emulator, skips sign-in, and taps into a sample week.
 set -u
 APP=io.github.kushalb420.inbit
 
@@ -27,7 +27,7 @@ fail() {
 adb install apk/InBit.apk || fail "it did not install"
 adb logcat -c
 adb shell am start -W -n "$APP/.MainActivity" || fail "it did not start"
-wait_for "Try it with a sample week" || fail "the welcome screen never appeared"
+wait_for "Continue without an account\|Create my account" || fail "the sign-in screen never appeared"
 
 # Taps the middle of an element, using its bounds "[x1,y1][x2,y2]".
 tap() {
@@ -37,17 +37,21 @@ tap() {
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 
-# The button can start below the fold, so scroll up to it before tapping.
-opened=0
-for _ in 1 2 3 4; do
-  adb shell input swipe 500 1500 500 900 300
-  sleep 2
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb shell cat /sdcard/ui.xml >ui.xml 2>/dev/null
-  tap "Try it with a sample week" || continue
-  if wait_for "What should I do now"; then opened=1; break; fi
-done
-[ "$opened" = 1 ] || fail "the day plan never appeared"
+# Buttons can start below the fold, so scroll up to one before tapping it.
+# open "button to tap" "text that should then appear"
+open() {
+  for _ in 1 2 3 4 5 6; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb shell cat /sdcard/ui.xml >ui.xml 2>/dev/null
+    if tap "$1" && wait_for "$2"; then return 0; fi
+    adb shell input swipe 500 1500 500 900 300
+    sleep 2
+  done
+  return 1
+}
+
+open "Continue without an account" "Try it with a sample week" || fail "the welcome screen never appeared"
+open "Try it with a sample week" "What should I do now" || fail "the day plan never appeared"
 
 adb exec-out screencap -p >screen.png
 adb shell pidof "$APP" >/dev/null || fail "it is no longer running"
