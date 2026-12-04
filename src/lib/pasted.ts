@@ -115,7 +115,9 @@ function label(text: string): { title: string; room: string } | null {
 }
 
 // A course code looks much like a room, but is not one.
-const isRoom = (text: string) => !text.match(/(?:[A-Z]{3,5}d{3}[A-Z]|[A-Z]{3,4}d{4})/) && !!text.match(new RegExp(String.raw`^\W*(?:${ROOM_CODE.source}|(?:room|rm|lh|lt|hall|lab)[\s.:-]*\w{1,5})\W*$`, 'i'))
+const ONLY_ROOM = new RegExp(String.raw`^\W*(?:${ROOM_CODE.source}|(?:room|rm|lh|lt|hall|lab)[\s.:-]*\w{1,5})\W*$`, 'i')
+// match() starts over each time, unlike test() on a global pattern.
+const isRoom = (text: string) => !text.match(COURSE_CODE) && ONLY_ROOM.test(text)
 
 interface Entry extends Span {
   days: number[]

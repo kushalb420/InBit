@@ -93,6 +93,8 @@ describe('pasted timetables written out', () => {
     // "SAT" here is part of the name, not Saturday.
     expect(read('Fri 9.00-10.00 SAT prep')).toEqual(['Fri 09:00-10:00 SAT prep'])
     expect(read('Mon\n08:00 - 08:50\nBXYZ101L - Marine Biology\nSJT101')).toEqual(['Mon 08:00-08:50 Marine Biology @SJT101'])
+    // A stray course code is not a room.
+    expect(read('Mon\n9-10 Maths\n11-12 Physics\nBXYZ101L')).toEqual(['Mon 09:00-10:00 Maths', 'Mon 11:00-12:00 Physics'])
   })
 })
 
