@@ -1,6 +1,7 @@
 import { FileUp, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react'
-import { courseKey, coursesFromText, coursesFromWords, isSlotGrid, toDrafts, type Course } from '../lib/ffcs'
+import { courseKey, coursesFromWords, isSlotGrid, toDrafts, type Course } from '../lib/ffcs'
+import { readPasted } from '../lib/pasted'
 import { clock, uid, DAY_NAMES, DAY_SHORT } from '../lib/time'
 import { combine, parseTimetable, type Draft } from '../lib/timetable'
 import type { ClassSlot } from '../lib/types'
@@ -40,6 +41,7 @@ export function ImportSheet({ onClose }: { onClose: () => void }) {
   const [sources, setSources] = useState<Source[]>([])
   const [courses, setCourses] = useState<Course[]>([])
   const [unread, setUnread] = useState<string[]>([])
+  const [untimed, setUntimed] = useState<string[]>([])
   const [replace, setReplace] = useState(false)
   const [text, setText] = useState('')
   const run = useRef(0)
@@ -59,21 +61,18 @@ export function ImportSheet({ onClose }: { onClose: () => void }) {
     setSources([])
     setCourses([])
     setUnread([])
+    setUntimed([])
     setStep({ name: 'pick' })
   }
 
   function readText() {
-    const found = coursesFromText(text)
-    if (!found.courses.length) {
-      return setStep({
-        name: 'pick',
-        error: 'No courses with slots found. Copy the whole registration table, including course codes, slots and venues.',
-      })
-    }
+    const found = readPasted(text)
+    if (found.problem) return setStep({ name: 'pick', error: found.problem })
     setCourses(found.courses)
-    setUnread(found.unread)
+    setUnread([])
+    setUntimed(found.untimed)
     setSources([])
-    setRows(toDrafts(found.courses).map(toRow))
+    setRows(found.drafts.map(toRow))
     setStep({ name: 'review' })
   }
 
@@ -152,7 +151,10 @@ export function ImportSheet({ onClose }: { onClose: () => void }) {
     e.preventDefault()
     read(e.dataTransfer.files)
   }
-  const paste = (e: ClipboardEvent) => read(e.clipboardData.files)
+  // Copied spreadsheet cells also carry a picture of themselves; the text is what was meant.
+  const paste = (e: ClipboardEvent) => {
+    if (!e.clipboardData.getData('text/plain')) read(e.clipboardData.files)
+  }
 
   const set = (id: string, patch: Partial<Row>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, ...patch } : r)))
 
@@ -271,7 +273,7 @@ export function ImportSheet({ onClose }: { onClose: () => void }) {
             <span>Pick several at once, such as one for each day.</span>
             {fileInput}
           </label>
-          <Field label="Or paste your registration page" hint="On the course page, select everything, copy, and paste here.">
+          <Field label="Or paste your timetable as text" hint="A registration page, a copied table, or lines like “Monday 9-10 Maths”.">
             {(id) => <textarea id={id} rows={4} value={text} onChange={(e) => setText(e.target.value)} />}
           </Field>
           <button type="button" className="btn btn-primary" disabled={!text.trim()} onClick={readText}>
@@ -350,6 +352,14 @@ export function ImportSheet({ onClose }: { onClose: () => void }) {
             <p className="error" role="alert">
               No slot read for {unread.join(', ')}. Add {unread.length === 1 ? 'it' : 'them'} by hand, or paste the page text instead.
             </p>
+          )}
+
+          {untimed.length > 0 && <p className="hint">No class time is listed for {untimed.join(', ')}, so {untimed.length === 1 ? 'it is' : 'they are'} left out.</p>}
+
+          {rows.filter((r) => r.weekday < 0).length > 1 && (
+            <Field label="Put all the undated classes on">
+              {(id) => daySelect(id, -1, (weekday) => setRows((all) => all.map((r) => (r.weekday < 0 ? { ...r, weekday } : r))), 'Day for all undated classes')}
+            </Field>
           )}
 
           {[-1, ...days].map(section)}

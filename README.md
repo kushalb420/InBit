@@ -34,6 +34,8 @@ Points, levels, streaks, quests and stickers are derived from the session log, s
 
 On the Week screen, import screenshots or PDFs, several at once if you like (for example one per day from a college app; the highlighted day tab is read, and you can change it). Days you do not provide stay empty, you can add or remove days before saving, and only a day and a time are needed: name and room are optional. Text is read in the browser (pdf.js for PDFs, Tesseract for pictures and scans), so the file is not uploaded. It understands days across the top, days down the side, and plain lists. You review every class before it is added.
 
+Pasted text (`src/lib/pasted.ts`) may be a registration page, the portal’s timetable cells, a copied table, or lines such as “Monday 9-10 Maths”. Missing names, rooms or days are left for you to fill in on the review screen; it only refuses when no class can be made out.
+
 For VIT-style slot timetables, give it the registered course list (screenshot, PDF or pasted page text). `src/lib/ffcs.ts` holds the Monday to Friday slot grid and turns slots such as `C2+TC2` or `L9+L10` into class times with venues. If your college changes the grid, update it there.
 
 A picture can still drop a venue; the review screen shows the gap so you can type it. Pasted text is the more exact route.

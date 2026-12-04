@@ -56,7 +56,8 @@ export interface CourseList {
   unread: string[]
 }
 
-const CODE = String.raw`\b[A-Z]{3,5}\d{3}[A-Z]\b`
+// "BCSE101L", or the older "MAT1011". Rooms have only three digits and no letter after.
+const CODE = String.raw`\b(?:[A-Z]{3,5}\d{3}[A-Z]|[A-Z]{3,4}\d{4})\b`
 const SLOT = String.raw`[A-Z]{1,3}\d{1,2}(?:\s*\+\s*[A-Z]{1,3}\d{1,2})*`
 // Looser, for pictures, where a letter may be misread; toSlots still validates.
 const SEEN_SLOT = String.raw`[A-Z]{0,3}\d{1,3}(?:\s*\+\s*[A-Z]{0,3}\d{1,3})*`
@@ -96,30 +97,74 @@ function collect(found: Course[], seen: Set<string>): CourseList {
   return { courses, unread: [...seen].filter((code) => !courses.some((c) => c.code === code)) }
 }
 
-/** Reads the text copied from a course registration page. */
-export function coursesFromText(text: string): CourseList {
-  const headers = [...text.matchAll(new RegExp(`(${CODE})\\s*[-–]\\s*`, 'g'))]
+// A run of slot names that is not part of a longer word or a timetable cell.
+const SLOT_RUN = () => new RegExp(String.raw`(?<![\w+-])${SLOT}(?![\w+])(?!-[A-Z]{3,}\d)`, 'g')
+const ROOM_AFTER = () => new RegExp(String.raw`(?<![\w-])${VENUE}(?!\w)`, 'g')
+const isCode = (text: string) => new RegExp(`^${CODE}$`).test(text)
+
+/** The first slot expression in a piece of text, and the room written after it. */
+function slotAndVenue(text: string) {
+  const runs = [...text.matchAll(SLOT_RUN())].flatMap((m) => {
+    const slots = toSlots(m[0])
+    return slots ? [{ slots, at: m.index, end: m.index + m[0].length }] : []
+  })
+  // "C2+TC2" is certainly a slot; a lone "B2" might be something else.
+  const run = runs.find((r) => r.slots.length > 1) ?? runs[0]
+  if (!run) return null
+  const venue = [...text.slice(run.end, run.end + 80).matchAll(ROOM_AFTER())].map((m) => m[0]).find((v) => !isCode(v) && !SLOTS.has(v))
+  return { ...run, venue: venue ?? '' }
+}
+
+/**
+ * Reads the text copied from a course registration page. Only a course code and
+ * its slot are needed; the name and room are kept when they are there.
+ */
+export function coursesFromText(text: string): CourseList & { seen: Map<string, string> } {
+  // A code after a hyphen is inside a timetable cell, read separately.
+  const headers = [...text.matchAll(new RegExp(String.raw`(?<![\w-])(${CODE})(?!-[A-Z]{2,3}-)[ \t]*[-–—:]?\s*`, 'g'))]
   const found: Course[] = []
-  const seen = new Set<string>()
+  const seen = new Map<string, string>()
 
   headers.forEach((header, i) => {
     const code = header[1]
     const body = text.slice(header.index + header[0].length, headers[i + 1]?.index ?? text.length)
-    // The title ends at "( Theory Only )", or else at the end of its line.
-    const bracket = body.indexOf('(')
-    const title = cleanTitle(bracket > 0 && bracket < 120 ? body.slice(0, bracket) : body.split(/[\t\n]/)[0])
-    // Short codes like "TH" come from timetable cells, not course rows.
-    if (title.length < 4) return
-    seen.add(code)
-
-    for (const match of body.matchAll(new RegExp(`\\b(${SLOT})\\s*[-–]\\s*(${VENUE})\\b`, 'g'))) {
-      const slots = toSlots(match[1])
-      if (!slots || new RegExp(`^${CODE}$`).test(match[2])) continue
-      found.push({ code, title, slots, venue: match[2] })
-      break
-    }
+    const slot = slotAndVenue(body)
+    // The title ends at a bracket, the slot, or the end of its line or column.
+    const head = body.slice(0, Math.min(slot?.at ?? body.length, 120))
+    const bracket = head.indexOf('(')
+    const title = cleanTitle(bracket > 0 ? head.slice(0, bracket) : head.split(/\t|\n| {2,}| [-–] /)[0])
+    const name = /\p{L}{2}/u.test(title) ? title : ''
+    if (!seen.get(code)) seen.set(code, name)
+    if (slot) found.push({ code, title: name || code, slots: slot.slots, venue: slot.venue })
   })
-  return collect(found, seen)
+  return { ...collect(found, new Set(seen.keys())), seen }
+}
+
+/** Reads timetable cells such as "A2-BCSE101L-TH-SJT101-ALL". */
+export function coursesFromCells(text: string, names = new Map<string, string>()): Course[] {
+  const cell = new RegExp(String.raw`(?<![\w-])([A-Z]{1,3}\d{1,2})-(${CODE})-([A-Z]{2,3})-(${VENUE}|[A-Z]+)(?![\w])`, 'g')
+  const courses = new Map<string, Course>()
+  for (const [, slot, code, type, room] of text.matchAll(cell)) {
+    if (!SLOTS.has(slot)) continue
+    const venue = /\d/.test(room) ? room : ''
+    const key = `${code} ${type} ${venue}`
+    const course = courses.get(key) ?? { code, title: names.get(code) || code, slots: [], venue }
+    if (!course.slots.includes(slot)) course.slots.push(slot)
+    courses.set(key, course)
+  }
+  return [...courses.values()]
+}
+
+/** Reads lines that give a name and slots but no course code: "Maths A1+TA1 SJT101". */
+export function coursesFromSlotLines(lines: string[]): Course[] {
+  const found = lines.flatMap((line) => {
+    const slot = slotAndVenue(line)
+    if (!slot) return []
+    const title = cleanTitle(line.slice(0, slot.at).split(/\t| {2,}/).find((part) => /\p{L}{3}/u.test(part)) ?? '')
+    return title ? [{ code: '', title, slots: slot.slots, venue: slot.venue }] : []
+  })
+  // One lone slot name is too likely to be a coincidence.
+  return found.length > 1 || found.some((c) => c.slots.length > 1) ? found : []
 }
 
 const cx = (w: Word) => (w.x0 + w.x1) / 2
@@ -226,7 +271,7 @@ export function isSlotGrid(pages: Word[][]) {
   return headings || names.size >= 20
 }
 
-export const courseKey = (c: Course) => `${c.code} ${c.slots.join('+')}`
+export const courseKey = (c: Course) => `${c.code || c.title} ${c.slots.join('+')}`
 
 /** One class per meeting. Back-to-back lab periods are joined. */
 export function toDrafts(courses: Course[]): (Draft & { key: string })[] {

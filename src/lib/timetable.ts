@@ -103,7 +103,7 @@ function toPhrases(lines: Word[][], height: number) {
 const SKIP = /^(lunch|break|lunch break|recess|free|tea|tea break|nil|off|holiday)$/i
 const ROOM = /\b(?:(?:room|rm|lh|lt|hall)[\s.:-]*[a-z]?\d{1,4}[a-z]?|lab[\s-]*\d{1,3})\b/i
 
-function describe(text: string): { title: string; room: string } | null {
+export function describe(text: string): { title: string; room: string } | null {
   let title = text.replace(/[|_[\]{}<>=]+/g, ' ')
   const room = title.match(ROOM)?.[0] ?? ''
   if (room && title.trim() !== room) title = title.replace(room, ' ')
@@ -326,7 +326,7 @@ export function combine<D extends Draft>(drafts: D[]): D[] {
 }
 
 /** Sorts, removes repeats and joins back-to-back slots of the same class. */
-function tidy(drafts: Draft[]) {
+export function tidy(drafts: Draft[]) {
   const out: Draft[] = []
   for (const d of [...drafts].sort((a, b) => a.weekday - b.weekday || a.start - b.start)) {
     const last = out[out.length - 1]
