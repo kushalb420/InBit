@@ -1,0 +1,21 @@
+name: Keep the Android signing key
+
+# GitHub drops a cache nobody has read for 7 days. A new key would stop a new APK
+# from installing over the old one, so read this one every few days.
+on:
+  schedule:
+    - cron: '17 4 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  touch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: inbit-debug-keystore-v1
+          fail-on-cache-miss: true

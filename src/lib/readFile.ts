@@ -3,6 +3,7 @@ import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import ocrCore from 'tesseract.js-core/tesseract-core-simd-lstm.wasm.js?url'
 import ocrWorker from 'tesseract.js/dist/worker.min.js?url'
 import { NATIVE } from '../install'
+import { SITE } from './site'
 import { dayOf, type Word } from './timetable'
 
 export const MAX_BYTES = 15 * 1024 * 1024
@@ -119,7 +120,6 @@ function mergeWords(first: Word[], second: Word[]) {
 }
 
 /** Where the app is published. */
-const SITE = 'https://kushalb420.github.io/InBit/'
 
 async function recognise(pages: HTMLCanvasElement[], progress: Progress, originals: ImageData[] = []): Promise<Word[][]> {
   // The Android app leaves the reader's large files out and takes them from the site.

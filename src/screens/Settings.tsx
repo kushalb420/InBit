@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { GetApp } from '../components/GetApp'
+import { Version } from '../components/UpdateBanner'
 import { Choice, Field, Sheet, TimeField } from '../components/ui'
 import { emptyData } from '../data/sample'
 import { learnedSettle, SETTLE_NEEDED } from '../lib/buffers'
@@ -137,6 +138,7 @@ export function Settings() {
       </section>
 
       <GetApp />
+      <Version />
 
       <section className="panel">
         <h2>Your data</h2>

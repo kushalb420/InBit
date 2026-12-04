@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { explain } from './lib/errors'
-import { startRedirect, takeReturn } from './lib/googleRedirect'
+import { NATIVE } from './install'
+import { onReturn, startRedirect } from './lib/googleRedirect'
 import { buildSnapshot, type FriendDetail, type FriendLists, type Person, type Sharing } from './lib/share'
 import { useStore } from './store'
 
@@ -91,10 +92,8 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     }
   }, [refresh])
 
-  // Back from Google in the Home Screen app: finish signing in.
-  useEffect(() => {
-    const result = takeReturn()
-    if (!result) return
+  // Back from Google without a pop-up: finish signing in.
+  useEffect(() => onReturn((result) => {
     if ('error' in result) return setReturning({ busy: false, error: result.error })
     setReturning({ busy: true, error: '' })
     cloud()
@@ -104,7 +103,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
         // A refused token is not about a typed password, which the usual wording assumes.
         setReturning({ busy: false, error: error?.code === 'auth/invalid-credential' ? 'Google sign-in did not finish. Try again.' : explain(error) })
       })
-  }, [])
+  }), [])
 
   // The planner greets people by name; fill it in if they have not.
   useEffect(() => {
@@ -152,6 +151,8 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     register: async (typed, email, password) => (await cloud()).register(typed, email, password),
     login: async (email, password) => (await cloud()).login(email, password),
     google: async () => {
+      // Google will not show its sign-in inside the Android app, so use the browser.
+      if (NATIVE) return startRedirect(true)
       // An iPhone or iPad Home Screen app never hears back from a pop-up.
       if ((navigator as Navigator & { standalone?: boolean }).standalone === true) return startRedirect()
       await (await cloud()).google()

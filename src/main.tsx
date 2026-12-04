@@ -7,23 +7,35 @@ import '@fontsource/dm-mono/400.css'
 import '@fontsource/dm-mono/500.css'
 import './styles.css'
 import { App } from './App'
-import { setUpApp } from './install'
-import { captureReturn } from './lib/googleRedirect'
+import { Handoff } from './components/Handoff'
+import { UpdateBanner } from './components/UpdateBanner'
+import { NATIVE, setUpApp } from './install'
+import { appLink, captureReturn, listenForApp } from './lib/googleRedirect'
 import { SocialProvider } from './social'
 import { FirstSignIn } from './screens/FirstSignIn'
 import { StoreProvider } from './store'
 
-setUpApp()
-captureReturn()
+const root = createRoot(document.getElementById('root')!)
+// A browser opened by the Android app to sign in only has to hand the answer back.
+const back = NATIVE ? null : appLink(location.hash)
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <StoreProvider>
-      <SocialProvider>
-        <FirstSignIn>
-          <App />
-        </FirstSignIn>
-      </SocialProvider>
-    </StoreProvider>
-  </StrictMode>,
-)
+if (back) {
+  history.replaceState(null, '', location.pathname)
+  root.render(<Handoff link={back} />)
+} else {
+  setUpApp()
+  captureReturn()
+  if (NATIVE) listenForApp()
+  root.render(
+    <StrictMode>
+      <StoreProvider>
+        <SocialProvider>
+          <FirstSignIn>
+            <App />
+          </FirstSignIn>
+          <UpdateBanner />
+        </SocialProvider>
+      </StoreProvider>
+    </StrictMode>,
+  )
+}

@@ -50,6 +50,12 @@ open() {
   return 1
 }
 
+grep -q "Continue with Google" ui.xml || fail "Google sign-in is not offered"
+
+# A sign-in link from the website must reach the app.
+adb shell "am start -W -a android.intent.action.VIEW -d 'inbit://auth?state=app.none&error=access_denied' $APP" | grep -q "Status: ok" || fail "the sign-in link does not open the app"
+wait_for "Continue without an account" || fail "the app was lost after the sign-in link"
+
 open "Continue without an account" "Try it with a sample week" || fail "the welcome screen never appeared"
 open "Try it with a sample week" "What should I do now" || fail "the day plan never appeared"
 

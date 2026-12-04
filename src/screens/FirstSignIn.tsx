@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { GetApp } from '../components/GetApp'
 import { SignIn } from '../components/SignIn'
+import { Version } from '../components/UpdateBanner'
 import { useSocial } from '../social'
 
 const ANSWERED = 'inbit:account-asked'
@@ -49,6 +50,7 @@ export function FirstSignIn({ children }: { children: ReactNode }) {
         Continue without an account
       </button>
       <GetApp />
+      <Version />
     </main>
   )
 }

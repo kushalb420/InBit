@@ -2,5 +2,14 @@
   "appId": "io.github.kushalb420.inbit",
   "appName": "InBit",
   "webDir": "dist",
-  "backgroundColor": "#F7F1E7"
+  "backgroundColor": "#F7F1E7",
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "autoDeleteFailed": false,
+      "updateUrl": "",
+      "statsUrl": "",
+      "channelUrl": ""
+    }
+  }
 }

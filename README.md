@@ -54,7 +54,7 @@ Friends add each other by username and accept requests. For each friend separate
 - The web keys in `firebase.ts` identify the project and are not secrets.
 - The rules are not deployed automatically. After changing `firestore.rules`, paste it into the Firebase console under Firestore → Rules and publish.
 - `rules/friends.test.ts` checks the code and rules together on Firebase's emulators in the publishing workflow. To run it yourself you need Java: `npx firebase-tools emulators:exec --only auth,firestore --project demo-inbit "npx vitest run rules"`.
-- Google sign-in uses a pop-up in browsers. The iPhone and iPad Home Screen app goes to Google and back in the same window instead (`src/lib/googleRedirect.ts`), which needs the site address listed as a redirect URI on the web client in Google Cloud. It does not work in the Android app yet. Email sign-in works everywhere.
+- Google sign-in uses a pop-up in browsers. The iPhone and iPad Home Screen app goes to Google and back in the same window instead (`src/lib/googleRedirect.ts`), which needs the site address listed as a redirect URI on the web client in Google Cloud. The Android app opens the phone's browser for Google; Google returns to the website, which hands the token back through an `inbit://` link addressed to InBit only.
 
 ## Free hosting and installing
 
@@ -64,7 +64,9 @@ Open the published address on a phone and choose "Install app" (Android) or "Add
 
 ### Android APK
 
-The same workflow builds an Android app (Capacitor, `android/`) and publishes it at `InBit.apk` beside the site. Android 8 or newer. To keep it small it leaves out the picture reader, which it fetches from the site, so importing a timetable from a picture needs the internet in the app. It is signed with a debug key held in the workflow cache: if that cache expires, uninstall the old app before installing a newer one, which erases its data.
+The same workflow builds an Android app (Capacitor, `android/`) and publishes it at `InBit.apk` beside the site. Android 8 or newer. To keep it small it leaves out the picture reader, which it fetches from the site, so importing a timetable from a picture needs the internet in the app. It is signed with a debug key held in the workflow cache, which `keep-signing-key.yml` reads every few days so that it is not dropped. If the key is ever lost, the old app must be uninstalled before a newer one installs, which erases its data.
+
+**Updates.** Each push to `main` also publishes `app/bundle.zip` and `app/update.json`. An installed app checks when opened or brought back, downloads a newer build, and switches to it at the next start or when you tap "Restart". The planner is kept, and a build that fails to start is rolled back. Changes to plugins or `android/` cannot arrive this way: raise `versionName` in `android/app/build.gradle` and installed apps ask for the new APK. The workflow checks on an emulator that an older app updates itself.
 
 There is no iOS app. Building one needs a Mac and a paid Apple Developer account, so on iPhone use "Add to Home Screen".
 

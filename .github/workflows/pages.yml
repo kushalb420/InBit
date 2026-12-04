@@ -39,10 +39,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
-        env:
-          # Offers the Android download that is published beside the site.
-          VITE_PUBLISHED: 'true'
 
       # The Android app wraps the same build, and is published next to the site.
       - uses: actions/setup-java@v4
@@ -54,22 +50,36 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: inbit-debug-keystore-v1
-      - run: npx cap sync android
-      - name: Leave out what the app does not need
-        working-directory: android/app/src/main/assets/public
+      - name: An app that calls itself version 1, to prove that it updates itself
         run: |
-          # The picture reader is large, so the app fetches it from the site when first used.
-          rm -rf tessdata assets/tesseract-core*
-          # Web-only files, and fonts for alphabets the app does not use.
-          rm -f sw.js manifest.webmanifest icon-*.png assets/*.woff assets/*vietnamese* assets/*cyrillic* assets/*greek*
-      - run: ./gradlew assembleRelease --no-daemon
-        working-directory: android
-      - name: Publish the APK and picture reader beside the site
+          bash .github/build-apk.sh
+          mkdir -p stale
+          cp android/app/build/outputs/apk/release/app-release.apk stale/stale.apk
+        env:
+          VITE_PUBLISHED: 'true'
+          VITE_BUILD: '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stale-apk
+          path: stale/stale.apk
+      - name: Build the site and the app
+        run: bash .github/build-apk.sh
+        env:
+          # Offers the Android download that is published beside the site.
+          VITE_PUBLISHED: 'true'
+          VITE_BUILD: ${{ github.run_number }}
+      - name: Publish the APK, its updates and the picture reader beside the site
         run: |
           mkdir -p dist/ocr
           cp dist/assets/tesseract-core-*.js dist/ocr/core.wasm.js
+          # What installed apps download to update themselves: the files inside this APK.
+          mkdir -p dist/app
+          (cd android/app/src/main/assets/public && zip -qr "$GITHUB_WORKSPACE/dist/app/bundle.zip" .)
+          native=$(grep -oP 'versionName "\K[0-9]+' android/app/build.gradle)
+          checksum=$(sha256sum dist/app/bundle.zip | cut -d' ' -f1)
+          echo "{\"build\":${{ github.run_number }},\"native\":$native,\"checksum\":\"$checksum\"}" > dist/app/update.json
           cp android/app/build/outputs/apk/release/app-release.apk dist/InBit.apk
-          echo "APK size: $(du -h dist/InBit.apk | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          echo "APK size: $(du -h dist/InBit.apk | cut -f1), update size: $(du -h dist/app/bundle.zip | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -119,3 +129,38 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # After publishing: an older app must find, download and start the new build.
+  test-update:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: stale-apk
+          path: stale
+      - name: Allow the emulator to use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Wait until the new build is being served
+        run: |
+          for i in $(seq 1 40); do
+            curl -s "https://kushalb420.github.io/InBit/app/update.json?t=$i" | grep -q '"build":${{ github.run_number }},' && exit 0
+            sleep 15
+          done
+          exit 1
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          script: bash .github/check-update.sh ${{ github.run_number }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: update-screen
+          path: screen.png
+          if-no-files-found: ignore
