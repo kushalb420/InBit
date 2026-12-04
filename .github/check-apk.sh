@@ -21,6 +21,8 @@ fail() {
   adb shell wm size
   adb exec-out screencap -p >screen.png
   adb logcat -d | grep -E "AndroidRuntime|Capacitor|chromium" | tail -80
+  echo "--- crash, if any ---"
+  adb logcat -d | grep -A 30 "FATAL EXCEPTION" | head -60
   exit 1
 }
 

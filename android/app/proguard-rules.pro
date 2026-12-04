@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# The updater brings in WorkManager, whose Room database is created by reflection.
+# Without this, shrinking removes the constructor and the app closes on launch.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }

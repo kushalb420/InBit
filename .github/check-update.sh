@@ -20,6 +20,8 @@ fail() {
   grep -o 'text="[^"]\+"' ui.xml | head -40
   adb exec-out screencap -p >screen.png
   adb logcat -d | grep -E "AndroidRuntime|Capacitor|CapgoUpdater|chromium" | tail -80
+  echo "--- crash, if any ---"
+  adb logcat -d | grep -A 30 "FATAL EXCEPTION" | head -60
   exit 1
 }
 
